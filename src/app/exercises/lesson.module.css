@@ -34,6 +34,43 @@
 }
 .lesson em {
   color: var(--accent);
+  white-space: nowrap;
+}
+.intro p:last-child {
+  max-width: 62ch;
+}
+.related,
+.related a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.related {
+  border-top: 1px solid var(--rule);
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  padding-top: 18px;
+}
+.related span {
+  margin-right: auto;
+}
+.related a {
+  padding-block: 8px;
+  color: var(--accent);
+}
+.related a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 660px) {
+  .related {
+    align-items: start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .related span {
+    margin-bottom: 6px;
+  }
 }
 .intro p:last-child,
 .drill > p {

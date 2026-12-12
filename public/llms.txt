@@ -2,9 +2,11 @@
 
 > Free jazz guitar practice in a browser. Studio plays a looping swing backing track with piano, bass and drums. Guitarists can hear chord voicings, find chord tones on a standard-tuned fretboard and print a worksheet. No account or installation is required.
 
-## Interactive guitar exercise
+## Interactive guitar exercises
 
 - [Jazz blues in B♭](https://fretpad.com/exercises/jazz-blues-in-bb) has a tappable 12-bar chart with guitar diagrams. Open the complete form or just bars 9–12 in Studio at 90 BPM.
+- [ii–V–I in C](https://fretpad.com/exercises/ii-v-i-in-c) teaches two one-string melodies over Dm7, G7 and Cmaj7. Open the selected line on the Studio fretboard and change key.
+- [Guide tones on guitar](https://fretpad.com/exercises/guide-tones-guitar) connects thirds and sevenths over G7, C7, F7 and B♭7. Preview either string or both together, then practise a line in Studio.
 
 ## Studio links
 

@@ -13,6 +13,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${SITE_URL}/exercises/jazz-blues-in-bb`,
     },
+    { url: `${SITE_URL}/exercises/ii-v-i-in-c` },
+    { url: `${SITE_URL}/exercises/guide-tones-guitar` },
     {
       url: `${SITE_URL}/share`,
       lastModified,

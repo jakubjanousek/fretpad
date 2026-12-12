@@ -1,0 +1,142 @@
+.score {
+  border-block: 1px solid var(--rule);
+}
+.row {
+  display: grid;
+  grid-template-columns: clamp(105px, 11vw, 154px) repeat(4, minmax(0, 1fr));
+  border-right: 4px double var(--rule);
+  --voice: var(--accent);
+}
+.row > :first-child {
+  align-self: center;
+  justify-self: start;
+}
+.row[data-string="1"] {
+  --voice: var(--second);
+}
+.row:first-child {
+  border-bottom: 1px solid var(--rule);
+}
+.chord,
+.target {
+  border-left: 1px solid var(--line);
+}
+.chord {
+  min-height: 66px;
+  font: 400 clamp(27px, 2.8vw, 42px) / 1 var(--serif);
+  letter-spacing: -0.045em;
+}
+.chord[aria-pressed="true"] {
+  box-shadow: inset 0 -3px;
+  color: var(--accent);
+}
+.target {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  position: relative;
+  min-height: clamp(118px, 15vh, 155px);
+}
+.target::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 13px);
+  inset-inline: 0;
+  background: var(--voice);
+  opacity: 0.45;
+  height: 1px;
+}
+.target span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--voice);
+  color: var(--voice);
+  background: var(--paper);
+  width: clamp(48px, 4.7vw, 68px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 600;
+}
+.target small {
+  color: var(--muted);
+  font: 500 13px / 16px var(--mono);
+  white-space: nowrap;
+}
+.target i {
+  font-style: normal;
+}
+.chord[aria-pressed="true"],
+.target[data-current="true"],
+.chord:hover,
+.target:hover {
+  background: var(--wash);
+}
+.target[aria-pressed="true"] span {
+  background: var(--voice);
+  color: var(--paper);
+}
+.play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+  color: var(--voice, var(--accent));
+  font-weight: 600;
+  min-width: 44px;
+  white-space: nowrap;
+}
+.play:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.play:last-child {
+  justify-self: start;
+  border-bottom: 1px solid currentColor;
+  min-width: 150px;
+}
+@media (max-width: 880px) and (min-width: 661px) {
+  .play:last-child {
+    grid-column: 2;
+  }
+}
+@media (max-width: 660px) {
+  .row {
+    grid-template-columns: 60px repeat(4, minmax(0, 1fr));
+  }
+  .row > span:first-child {
+    font-size: 10px;
+  }
+  .chord {
+    font-size: clamp(18px, 5.6vw, 27px);
+    min-height: 54px;
+  }
+  .target {
+    min-height: 112px;
+    gap: 7px;
+  }
+  .target span {
+    width: clamp(40px, 11vw, 48px);
+    font-size: 18px;
+  }
+  .target small {
+    font-size: 11px;
+    line-height: 15px;
+  }
+  .target i {
+    display: block;
+    height: 0;
+    visibility: hidden;
+  }
+  .target::before {
+    top: calc(50% - 19px);
+  }
+  .row .play {
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+}
