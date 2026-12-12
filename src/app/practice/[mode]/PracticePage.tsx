@@ -9,6 +9,7 @@ import { useState } from "react";
 import { FeedbackToast } from "@/components/feedback/FeedbackToast";
 import { Fretboard } from "@/components/fretboard/Fretboard";
 import { PracticeNowPlaying } from "@/components/practice/PracticeNowPlaying";
+import { StudioBanner } from "@/components/practice/StudioBanner";
 import { TipsToast } from "@/components/practice/TipsToast";
 import { PrintChart } from "@/components/progression/PrintChart";
 import { ProgressionEditor } from "@/components/progression/ProgressionEditor";
@@ -145,6 +146,7 @@ export function PracticePage({ modeId }: PracticePageProps) {
             </div>
           </div>
         </div>
+        <StudioBanner modeId={modeId} />
         {/* Setup controls — slide up and fade when playing */}
         <div
           className={cn(
