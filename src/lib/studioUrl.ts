@@ -1,5 +1,9 @@
 import { type StringPair, type StudyKey, studyKeys } from "@/app/studio/study";
-import type { MaxFrets } from "@/lib/types";
+import type { MaxFrets, PianoRhythm } from "@/lib/types";
+
+export function parsePianoRhythm(value?: string): PianoRhythm {
+  return value === "steady" || value === "spacious" ? value : "alternating";
+}
 
 export const studioViews = {
   fretboard: "Fretboard",
@@ -35,6 +39,7 @@ export interface StudioExercise {
   high?: boolean;
   both?: boolean;
   landing?: boolean;
+  comping?: PianoRhythm;
   pianoMuted?: boolean;
   choices?: Record<number, number>;
   sheet?: Worksheet;
@@ -104,6 +109,7 @@ export function parseStudioUrl(query: StudioQuery) {
       get("landing") === undefined
         ? view !== "fretboard"
         : get("landing") === "1",
+    comping: parsePianoRhythm(get("comping")),
     pianoMuted: get("piano") === "0",
     melody: get("melody") === "1",
     degrees: get("labels") === "intervals",
@@ -146,6 +152,8 @@ export function buildStudioUrl(exercise: StudioExercise) {
     exercise.landing !== (view !== "fretboard")
   )
     params.set("landing", exercise.landing ? "1" : "0");
+  if (exercise.comping && exercise.comping !== "alternating")
+    params.set("comping", exercise.comping);
   if (exercise.pianoMuted) params.set("piano", "0");
   if (melody) params.set("melody", "1");
   if (degrees) params.set("labels", "intervals");

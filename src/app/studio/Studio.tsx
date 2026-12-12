@@ -25,6 +25,7 @@ import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
 import { lateNightStyle } from "@/lib/audio/styles/lateNight";
 import {
   buildStudioUrl,
+  parsePianoRhythm,
   type StudioExercise,
   type StudioView,
   studioViews,
@@ -109,6 +110,7 @@ export function Studio({
   const [landing, setLanding] = useState(
     initial.landing ?? initial.view === "guide-lines",
   );
+  const [comping, setComping] = useState(parsePianoRhythm(initial.comping));
   const [pianoMuted, setPianoMuted] = useState(initial.pianoMuted ?? false);
   const [degrees, setDegrees] = useState(initial.degrees ?? false);
   const [tempo, setTempo] = useState(initial.tempo ?? 120);
@@ -149,6 +151,7 @@ export function Studio({
       high,
       both,
       landing,
+      comping,
       pianoMuted,
       melody: hearLine,
       choices,
@@ -167,6 +170,7 @@ export function Studio({
       high,
       both,
       landing,
+      comping,
       pianoMuted,
       hearLine,
       choices,
@@ -222,7 +226,7 @@ export function Studio({
     tempo,
     metronome,
     style: lateNightStyle,
-    backingTrack: { ...defaults.backingTrack, chordMuted: pianoMuted },
+    backingTrack: { ...defaults.backingTrack, comping, chordMuted: pianoMuted },
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,
     onLoop: () => session.loop(),
@@ -571,14 +575,34 @@ export function Studio({
         Swing · {progression.timeSignature.numerator}/
         {progression.timeSignature.denominator}
       </span>
-      <Button
-        variant="ghost"
-        className={s.listen}
-        aria-pressed={!pianoMuted}
-        onClick={() => setPianoMuted(!pianoMuted)}
-      >
-        Piano <span aria-hidden="true" />
-      </Button>
+      <div className={s.piano}>
+        <Button
+          variant="ghost"
+          className={s.listen}
+          aria-pressed={!pianoMuted}
+          onClick={() => setPianoMuted(!pianoMuted)}
+        >
+          Piano <span aria-hidden="true" />
+        </Button>
+        <label
+          className={s.comping}
+          title="Alternating keeps each feel for at least 16 seconds and switches between loops"
+        >
+          <select
+            aria-label="Piano rhythm"
+            disabled={pianoMuted}
+            value={comping}
+            onChange={(event) =>
+              setComping(parsePianoRhythm(event.target.value))
+            }
+          >
+            <option value="steady">Steady</option>
+            <option value="spacious">Spacious</option>
+            <option value="alternating">Alternating</option>
+          </select>
+          <ChevronDown size={15} aria-hidden="true" />
+        </label>
+      </div>
       {guide && (
         <Button
           variant="ghost"

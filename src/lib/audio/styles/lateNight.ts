@@ -2,6 +2,7 @@ import type {
   ChordPatternEvent,
   DrumPatternEvent,
   PatternEvent,
+  PianoRhythm,
   StyleDefinition,
 } from "@/lib/types";
 import { jazzSwingStyle } from "./jazzSwing";
@@ -23,9 +24,24 @@ const reply = [
 ];
 const open = [hit("0:0", "0:2", 0.23), hit("0:2:2", "0:0:3", 0.165, true)];
 const split = [hit("0:0", "0:1:1", 0.22)];
-export function nightComping(beats: number, bar: number, chorus: number) {
+// Count complete passes so short turnarounds get a full phrase in each feel.
+export function pianoFeel(
+  rhythm: PianoRhythm = "alternating",
+  loop: number,
+  beats: number,
+  bpm: number,
+) {
+  if (rhythm !== "alternating") return rhythm;
+  const passes = Math.max(1, Math.ceil((16 * bpm) / (60 * Math.max(1, beats))));
+  return Math.floor(loop / passes) % 2 === 0 ? "steady" : "spacious";
+}
+export function nightComping(
+  beats: number,
+  bar: number,
+  rhythm: "steady" | "spacious",
+) {
   if (beats < 4) return split;
-  if (chorus % 2 === 0) return bar % 2 === 0 ? pulse : reply;
+  if (rhythm === "steady") return bar % 2 === 0 ? pulse : reply;
   if (bar % 4 === 0)
     return [hit("0:0", "0:2:2", 0.23), hit("0:3:2", "0:0:1", 0.13, true)];
   if (bar % 4 === 3)

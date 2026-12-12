@@ -245,6 +245,7 @@ export function useAudioEngine({
           countInBars: metronome.countIn,
           loopIteration,
           bpm: tempo,
+          comping: backingTrack.comping,
           compingVariations: backingTrack.compingVariations,
         },
       );
@@ -258,6 +259,7 @@ export function useAudioEngine({
       onChordChange,
       metronome,
       tempo,
+      backingTrack.comping,
       backingTrack.compingVariations,
     ],
   );

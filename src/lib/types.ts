@@ -198,7 +198,10 @@ export interface MetronomeConfig {
   countIn: 0 | 1 | 2; // 0 = no count-in, 1 = 1 bar, 2 = 2 bars
 }
 
+export type PianoRhythm = "steady" | "spacious" | "alternating";
+
 export interface BackingTrackConfig {
+  comping?: PianoRhythm;
   bassVolume: number; // dB, -30 to 0
   chordVolume: number; // dB, -30 to 0
   drumsVolume: number; // dB, -30 to 0

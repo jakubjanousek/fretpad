@@ -17,6 +17,7 @@ import type {
   GrooveTemplate,
   MetronomeConfig,
   PatternEvent,
+  PianoRhythm,
   Progression,
   StyleDefinition,
 } from "@/lib/types";
@@ -25,7 +26,7 @@ import {
   applyGrooveTemplate,
   getGrooveVelocityMultiplier,
 } from "./grooveTemplates";
-import { nightComping, twoFeel } from "./styles/lateNight";
+import { nightComping, pianoFeel, twoFeel } from "./styles/lateNight";
 import { getBassNote, getVoicing } from "./voicings";
 
 interface SchedulerInstruments {
@@ -45,6 +46,7 @@ interface ScheduleOptions {
   countInBars?: number;
   loopIteration?: number;
   bpm?: number;
+  comping?: PianoRhythm;
   compingVariations?: boolean;
 }
 
@@ -796,6 +798,12 @@ export function scheduleProgression(
   let currentBeat = countInOffset;
   let previousShape: number[] = [];
   const night = style.ensemble === "lateNight";
+  const feel = pianoFeel(
+    options?.comping,
+    loopIteration,
+    progression.bars.length * beatsPerBar,
+    options?.bpm ?? 120,
+  );
   const vary = options?.compingVariations !== false;
 
   for (let barIndex = 0; barIndex < progression.bars.length; barIndex++) {
@@ -833,7 +841,7 @@ export function scheduleProgression(
 
       // Schedule chord voicings per chord
       const chordPatternEvents = night
-        ? nightComping(barChord.beats, barIndex, loopIteration)
+        ? nightComping(barChord.beats, barIndex, feel)
         : getChordPatternForSlot(
             style.patterns.chord,
             barChord.beats,

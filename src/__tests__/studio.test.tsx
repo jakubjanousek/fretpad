@@ -1046,3 +1046,29 @@ it("keeps feedback private and counts accepted submissions only", async () => {
   );
   expect(JSON.stringify(capture.mock.calls)).not.toContain("Private feedback");
 });
+
+it("keeps the selected piano rhythm in the Studio link independently of mute", async () => {
+  history.replaceState(null, "", "/studio");
+  render(<Studio />);
+  const rhythm = () =>
+    screen.getByRole("combobox", { name: "Piano rhythm" }) as HTMLSelectElement;
+  expect(rhythm().value).toBe("alternating");
+  fireEvent.change(rhythm(), { target: { value: "steady" } });
+  expect(location.search).toContain("comping=steady");
+  click("Piano");
+  expect(rhythm().disabled).toBe(true);
+  cleanup();
+  render(
+    await StudioPage({
+      searchParams: Promise.resolve(
+        Object.fromEntries(new URLSearchParams(location.search)),
+      ),
+    }),
+  );
+  expect(rhythm().value).toBe("steady");
+  click("Piano");
+  fireEvent.change(rhythm(), { target: { value: "spacious" } });
+  expect(location.search).toContain("comping=spacious");
+  fireEvent.change(rhythm(), { target: { value: "alternating" } });
+  expect(location.search).not.toContain("comping=");
+});

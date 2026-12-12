@@ -295,7 +295,12 @@ it("leaves a light pickup into bar three and space at the end of the phrase", ()
 import { lateNightStyle } from "@/lib/audio/styles/lateNight";
 
 describe("Late Night trio", () => {
-  function play(chart: string, bpm: number, loopIteration = 0) {
+  function play(
+    chart: string,
+    bpm: number,
+    loopIteration = 0,
+    comping?: "steady" | "spacious" | "alternating",
+  ) {
     toneMock.scheduled.length = 0;
     const chord = vi.fn(),
       bass = vi.fn(),
@@ -312,7 +317,7 @@ describe("Late Night trio", () => {
         drums: { trigger: drums, setVolume: vi.fn(), dispose: vi.fn() },
       },
       vi.fn(),
-      { bpm, loopIteration },
+      { bpm, loopIteration, comping },
     );
     for (const event of toneMock.scheduled)
       event.callback(parseTimeToBeats(event.time));
@@ -348,8 +353,8 @@ describe("Late Night trio", () => {
     expect(kit.filter((k) => k[0] === "sweep")).toHaveLength(16);
     expect(kit.some((k) => k[0] === "ride")).toBe(false);
   });
-  it("leaves space on the next chorus and follows both half-bar roots", () => {
-    const chart = "Dm7 G7 | Cmaj7 | Dm7 | G7";
+  it("leaves space on the next long chorus and follows both half-bar roots", () => {
+    const chart = "Dm7 G7 | Cmaj7 | Dm7 | G7 | Cmaj7 | A7 | Dm7 | G7";
     const { keys, low } = play(chart, 88, 1);
     expect(low.slice(0, 4).map((k) => Math.round(k[2]))).toEqual([0, 1, 2, 3]);
     expect(Note.midi(low[2]?.[0])).toBe(31);
@@ -364,5 +369,33 @@ describe("Late Night trio", () => {
       ["snare", 1],
       ["edge", 7],
     ]);
+  });
+  it("locks just the piano pattern while keeping the rhythm section on the same chorus", () => {
+    const chart = "Dm7 | G7 | Cmaj7 | A7 | Dm7 | G7 | Cmaj7 | Cmaj7";
+    for (const loop of [0, 1, 2]) {
+      const steady = play(chart, 88, loop, "steady");
+      const spacious = play(chart, 88, loop, "spacious");
+      expect(parseTimeToBeats(steady.keys[0]?.[1])).toBeLessThan(1);
+      expect(parseTimeToBeats(spacious.keys[0]?.[1])).toBeGreaterThan(2);
+      expect(steady.low).toEqual(spacious.low);
+      expect(steady.kit).toEqual(spacious.kit);
+      expect(play(chart, 88, loop, "alternating")).toEqual(
+        loop % 2 ? spacious : steady,
+      );
+      expect(play(chart, 88, loop)).toEqual(
+        play(chart, 88, loop, "alternating"),
+      );
+    }
+  });
+  it.each([
+    [120, 2],
+    [180, 3],
+    [60, 1],
+  ])("gives each piano feel at least 16 seconds on a four-bar loop at %i bpm", (bpm, passes) => {
+    const chart = "Dm7 | G7 | Cmaj7 | Cmaj7";
+    for (let loop = 0; loop <= 2 * passes; loop++) {
+      const feel = loop >= passes && loop < 2 * passes ? "spacious" : "steady";
+      expect(play(chart, bpm, loop)).toEqual(play(chart, bpm, loop, feel));
+    }
   });
 });
