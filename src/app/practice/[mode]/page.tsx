@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { metadata as notFoundMetadata } from "@/app/not-found";
 import { buildDocumentTitle } from "@/lib/documentTitle";
 import { isValidModeId, PRACTICE_MODE_IDS, PRACTICE_MODES } from "@/lib/modes";
 import type { PracticeModeId } from "@/lib/types";
@@ -19,7 +20,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { mode } = await params;
-  if (!isValidModeId(mode)) return {};
+  if (!isValidModeId(mode)) return notFoundMetadata;
 
   const sp = await searchParams;
   const name = typeof sp.name === "string" ? sp.name : "";

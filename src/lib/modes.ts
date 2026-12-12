@@ -79,5 +79,5 @@ export const PRACTICE_MODE_IDS = Object.keys(
 ) as PracticeModeId[];
 
 export function isValidModeId(value: string): value is PracticeModeId {
-  return value in PRACTICE_MODES;
+  return Object.hasOwn(PRACTICE_MODES, value);
 }

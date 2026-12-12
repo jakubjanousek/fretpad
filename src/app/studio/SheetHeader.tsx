@@ -11,10 +11,12 @@ export type Theme = "light" | "dark";
 export function SheetHeader({
   theme,
   onTheme,
+  onBrandClick,
   children,
 }: {
   theme?: Theme;
   onTheme: (value: Theme) => void;
+  onBrandClick?: () => void;
   children: ReactNode;
 }) {
   const [systemDark, setSystemDark] = useState(false);
@@ -31,7 +33,7 @@ export function SheetHeader({
   const label = `Switch to ${nextTheme} mode`;
   return (
     <header className={s.header}>
-      <a href="/" className={s.brand}>
+      <a href="/" className={s.brand} onClick={onBrandClick}>
         <Logo />
       </a>
       {children}

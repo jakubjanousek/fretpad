@@ -72,10 +72,14 @@ export function entrySource(referrer: string) {
   return "external";
 }
 
+export function isTrackedRoute(path: string) {
+  return routes.has(path);
+}
+
 export function cleanVercel(event: BeforeSendEvent) {
   if (event.type !== "pageview") return null;
   const { pathname } = new URL(event.url, origin);
-  return routes.has(pathname)
+  return isTrackedRoute(pathname) || pathname === "/404"
     ? { type: event.type, url: origin + pathname }
     : null;
 }
@@ -128,11 +132,14 @@ export function cleanEvent(
   path: string,
   source: string,
 ): CaptureResult | null {
-  if (!routes.has(path)) return null;
+  // Never send the requested URL for a missing page. It can contain private text.
+  const missing = event === "404_view" || event === "404_link_click";
+  if (!missing && !isTrackedRoute(path)) return null;
+  const pathname = missing ? "/404" : path;
   const properties: CaptureResult["properties"] = {
     $host: host,
-    $pathname: path,
-    $current_url: origin + path,
+    $pathname: pathname,
+    $current_url: origin + pathname,
     entry_source: source,
     studio_version: "v1",
   };
@@ -140,6 +147,12 @@ export function cleanEvent(
     const value = raw[key];
     if (["number", "string", "boolean"].includes(typeof value))
       properties[key] = value;
+  }
+  if (
+    event === "404_link_click" &&
+    (raw.destination === "home" || raw.destination === "studio")
+  ) {
+    properties.destination = raw.destination;
   }
   if (event === "$exception") {
     const type = raw.$exception_list?.[0]?.type;
