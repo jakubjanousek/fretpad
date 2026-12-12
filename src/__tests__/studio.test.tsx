@@ -160,6 +160,23 @@ it("prepares the native print page and the preview for each practice view", () =
   expect(diagrams()).toHaveLength(2);
 });
 
+it("shows and plays the Amaj7#11 shape leading into Ebm9", () => {
+  render(
+    <Studio
+      initialExercise={{ view: "chords", chords: "Amaj7♯11|E♭m9|Dmaj9|D♭" }}
+    />,
+  );
+  const shape = button("Hear Amaj7#11 voicing, bar 1");
+  expect(within(shape).getByRole("img")).toBeTruthy();
+  fireEvent.click(shape);
+  // 5-x-6-6-4-x, sounding A, G#, C# and D#.
+  expect(audition).toHaveBeenCalledWith(
+    expect.arrayContaining([45, 56, 61, 63]),
+  );
+  click("Show degrees");
+  expect(within(shape).getByText("#11")).toBeTruthy();
+});
+
 it("opens voicings directly and drops the layout picker, including on old links", async () => {
   render(
     await StudioPage({

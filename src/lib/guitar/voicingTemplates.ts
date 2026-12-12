@@ -921,6 +921,33 @@ const triadAugStr6: VoicingTemplate = {
   voicingStructure: "close",
 };
 
+// maj7#11 voicings omit the fifth to keep both guide tones and the #11.
+const voicingMaj7Sharp11Str6: VoicingTemplate = {
+  name: "R-7-3-#11 maj7#11 (6th string)",
+  type: "shell",
+  quality: "maj7#11",
+  relativePositions: [null, -1, 1, 1, null, 0],
+  rootString: 5,
+  rootFretOffset: 0,
+  difficulty: "intermediate",
+  isBarreChord: false,
+  inversion: 0,
+  voicingStructure: "close",
+};
+
+const voicingMaj7Sharp11Str5: VoicingTemplate = {
+  name: "R-#11-7-3 maj7#11 (5th string)",
+  type: "shell",
+  quality: "maj7#11",
+  relativePositions: [null, 2, 1, 1, 0, null],
+  rootString: 4,
+  rootFretOffset: 0,
+  difficulty: "intermediate",
+  isBarreChord: false,
+  inversion: 0,
+  voicingStructure: "close",
+};
+
 // ============================================
 // maj9 voicings (drop the 5th: R-3-7-9)
 // ============================================
@@ -1246,6 +1273,9 @@ export const VOICING_TEMPLATES: VoicingTemplate[] = [
   // aug
   triadAugTop3,
   triadAugStr6,
+  // maj7#11
+  voicingMaj7Sharp11Str6,
+  voicingMaj7Sharp11Str5,
   // maj9
   shellMaj9Str6,
   voicingMaj9Str5,

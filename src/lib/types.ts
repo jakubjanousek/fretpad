@@ -24,6 +24,7 @@ export type ChordQuality =
   | "maj" // C, Cmaj
   | "min" // Cm, Cmin
   | "maj7" // Cmaj7
+  | "maj7#11" // Cmaj7#11
   | "min7" // Cm7, Cmin7
   | "7" // C7 (dominant)
   | "min7b5" // Cm7b5, Cø
@@ -412,6 +413,7 @@ export interface GuitarFretPosition {
  */
 export interface GuitarVoicing {
   id: string;
+  quality?: ChordQuality;
   name: string; // e.g., "Open C", "Barre (5th fret)", "Shell"
   type: GuitarVoicingType;
   positions: GuitarFretPosition[]; // 6 positions, one per string (can include muted)

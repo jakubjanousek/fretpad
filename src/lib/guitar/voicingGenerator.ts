@@ -1,3 +1,4 @@
+import { Note } from "tonal";
 import { getNoteAtFret } from "@/lib/fretboard";
 import type {
   Chord,
@@ -13,45 +14,16 @@ import { getTemplatesForQuality } from "./voicingTemplates";
 const MAX_FRET = 14;
 const MAX_STRETCH = 4;
 
-/** Pitch class (0-11) for enharmonic comparison */
-function getPitchClass(note: string): number {
-  const map: Record<string, number> = {
-    C: 0,
-    "C#": 1,
-    Db: 1,
-    D: 2,
-    "D#": 3,
-    Eb: 3,
-    E: 4,
-    F: 5,
-    "F#": 6,
-    Gb: 6,
-    G: 7,
-    "G#": 8,
-    Ab: 8,
-    A: 9,
-    "A#": 10,
-    Bb: 10,
-    B: 11,
-    // Enharmonics that tonal may return
-    Cb: 11,
-    "E#": 5,
-    Fb: 4,
-    "B#": 0,
-  };
-  return map[note] ?? 0;
-}
-
 /** Find all frets where a note appears on a given open string (0..maxFret) */
 function findNoteFrets(
   openString: NoteName,
   target: NoteName,
   maxFret: number = MAX_FRET,
 ): number[] {
-  const targetPC = getPitchClass(target);
+  const targetPC = Note.chroma(target);
   const frets: number[] = [];
   for (let fret = 0; fret <= maxFret; fret++) {
-    if (getPitchClass(getNoteAtFret(openString, fret)) === targetPC) {
+    if (Note.chroma(getNoteAtFret(openString, fret)) === targetPC) {
       frets.push(fret);
     }
   }
@@ -66,18 +38,20 @@ function isPlayable(positions: GuitarFretPosition[]): boolean {
   return stretch <= MAX_STRETCH;
 }
 
-/** Check if all frets are in valid range */
-function fretsInRange(positions: GuitarFretPosition[]): boolean {
-  return positions.every((p) => p.fret >= -1 && p.fret <= MAX_FRET);
-}
-
 /** Instantiate a template at a specific root fret */
 function instantiateTemplate(
   template: VoicingTemplate,
   chord: Chord,
   rootFret: number,
 ): GuitarVoicing | null {
-  const rootPC = getPitchClass(chord.root);
+  // A negative fret for a required note must not turn it into a muted string.
+  for (const offset of template.relativePositions) {
+    if (offset === null) continue;
+    const fret = rootFret + offset;
+    if (fret < 0 || fret > MAX_FRET) return null;
+  }
+
+  const rootPC = Note.chroma(chord.root);
   const positions: GuitarFretPosition[] = template.relativePositions.map(
     (offset, i) => {
       const stringNum = i + 1; // 1-based
@@ -94,21 +68,18 @@ function instantiateTemplate(
         string: stringNum,
         fret: absoluteFret,
         note,
-        isRoot: getPitchClass(note) === rootPC,
+        isRoot: Note.chroma(note) === rootPC,
       };
     },
   );
 
-  if (!fretsInRange(positions)) return null;
   if (!isPlayable(positions)) return null;
 
   // Verify all sounding notes belong to the chord
-  const chordPCs = new Set(chord.notes.map(getPitchClass));
+  const chordPCs = new Set(chord.notes.map(Note.chroma));
   const soundingPositions = positions.filter((p) => p.fret >= 0);
   if (
-    !soundingPositions.every(
-      (p) => p.note && chordPCs.has(getPitchClass(p.note)),
-    )
+    !soundingPositions.every((p) => p.note && chordPCs.has(Note.chroma(p.note)))
   ) {
     return null;
   }
@@ -120,6 +91,7 @@ function instantiateTemplate(
     id: `${template.name}-${chord.root}-f${rootFret}`,
     name: template.name,
     type: template.type,
+    quality: chord.quality,
     positions,
     baseFret,
     isBarreChord: template.isBarreChord,

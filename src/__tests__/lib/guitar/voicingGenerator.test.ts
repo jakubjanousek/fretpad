@@ -382,6 +382,19 @@ describe("generateVoicingsForChord", () => {
       expect(voicings.length).toBeGreaterThan(0);
     });
 
+    it.each(
+      "C C# Db D D# Eb E F F# Gb G G# Ab A A# Bb B".split(" "),
+    )("voices R, 3, 7 and #11 in every %smaj7#11 shape", (root) => {
+      const voicings = generateVoicingsForChord(chord(`${root}maj7#11`));
+      expect(voicings.length).toBeGreaterThanOrEqual(2);
+      for (const voicing of voicings) {
+        const intervals = getSoundingNotes(voicing).map(
+          (note) => (getPitchClass(note) - getPitchClass(root) + 12) % 12,
+        );
+        expect(new Set(intervals)).toEqual(new Set([0, 4, 6, 11]));
+      }
+    });
+
     it("generates voicings for maj9 chords", () => {
       const voicings = generateVoicingsForChord(chord("Cmaj9"));
       expect(voicings.length).toBeGreaterThan(0);

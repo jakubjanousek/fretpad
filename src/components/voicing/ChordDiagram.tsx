@@ -1,7 +1,12 @@
 "use client";
 
 import { Interval, Note } from "tonal";
-import type { GuitarFretPosition, GuitarVoicing, NoteName } from "@/lib/types";
+import type {
+  ChordQuality,
+  GuitarFretPosition,
+  GuitarVoicing,
+  NoteName,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // SVG layout constants
@@ -48,7 +53,11 @@ export function getNoteColor(
 }
 
 /** Get short interval label (R, b3, 3, 5, b7, 7, etc.) relative to root */
-function getIntervalLabel(note: string, root: string): string {
+function getIntervalLabel(
+  note: string,
+  root: string,
+  quality?: ChordQuality,
+): string {
   const distance = Interval.distance(root, note);
   if (!distance) return "?";
 
@@ -62,7 +71,7 @@ function getIntervalLabel(note: string, root: string): string {
     3: "b3",
     4: "3",
     5: "4",
-    6: "b5",
+    6: quality === "maj7#11" ? "#11" : "b5",
     7: "5",
     8: "#5",
     9: "6",
@@ -250,7 +259,7 @@ export function ChordDiagram({
           let label = "";
           if (pos.note) {
             if (labelMode === "intervals" && root) {
-              label = getIntervalLabel(pos.note, root);
+              label = getIntervalLabel(pos.note, root, voicing.quality);
             } else {
               label = pos.note.replace("#", "\u266F").replace("b", "\u266D");
             }
