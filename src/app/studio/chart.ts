@@ -2,7 +2,7 @@ import { Note } from "tonal";
 import { parseChordSymbol } from "@/lib/theory/chords";
 import { parseProgression } from "@/lib/theory/progression";
 import type { Chord, Progression } from "@/lib/types";
-import type { Target } from "./study";
+import { type StringPair, stringPairs, type Target } from "./study";
 
 export function formatChart(progression: Progression) {
   const bars = progression.bars.map((b) =>
@@ -49,50 +49,74 @@ export function readChart(text: string) {
 
 type Pair = [Target, Target];
 
-function targets(chord: Chord): Pair[] {
-  // Triads have no seventh. Fill the second line with a different chord tone.
-  const [a, b] = [...new Set([...chord.guideTones, ...chord.notes])];
-  if (!a || !b) throw Error("A guide pair needs two chord tones");
-  function positions(note: string, string: "E" | "B"): Target[] {
-    const open = string === "E" ? 64 : 59;
-    const fret = ((Note.chroma(note) ?? 0) - (open % 12) + 12) % 12;
-    return (fret === 0 ? [0, 12] : [fret]).map((f) => ({
-      note,
-      string,
-      fret: f,
-      midi: open + f,
-    }));
+function targets(chord: Chord, strings: StringPair): Pair[] {
+  // For seventh chords keep the guide tones. Triads can also share the
+  // same two notes across different bass notes, e.g. C and Am.
+  const tones = chord.guideTones.length === 2 ? chord.guideTones : chord.notes;
+  function positions(string: Target["string"]): Target[] {
+    const open = { E: 64, B: 59, G: 55, D: 50 }[string];
+    return tones.flatMap((note) => {
+      const fret = ((Note.chroma(note) ?? 0) - (open % 12) + 12) % 12;
+      return (fret <= 3 ? [fret, fret + 12] : [fret]).map((f) => ({
+        note,
+        string,
+        fret: f,
+        midi: open + f,
+      }));
+    });
   }
+  const [upper, lower] = stringPairs[strings];
   const pairs: Pair[] = [];
-  for (const [top, bottom] of [
-    [a, b],
-    [b, a],
-  ] as const) {
-    for (const e of positions(top, "E")) {
-      for (const low of positions(bottom, "B")) {
-        if (e.midi > low.midi) pairs.push([e, low]);
-      }
+  for (const high of positions(upper)) {
+    for (const low of positions(lower)) {
+      if (high.midi > low.midi && (high.midi - low.midi) % 12 !== 0)
+        pairs.push([high, low]);
     }
   }
   return pairs;
+}
+
+function positionCost([a, b]: Pair, high: boolean, chord?: Chord) {
+  // Prefer a third for major/minor clarity, but allow a root and fifth
+  // if retaining a common tone saves a large shift.
+  const third = chord?.guideTones[0];
+  const omittedThird = third && a.note !== third && b.note !== third;
+
+  const stretch = Math.max(0, Math.abs(a.fret - b.fret) - 3);
+  const center = high ? 10 : 2;
+  return (
+    (omittedThird ? 8 : 0) +
+    stretch ** 2 * 12 +
+    0.45 * ((a.fret - center) ** 2 + (b.fret - center) ** 2)
+  );
 }
 
 function motion(a: Pair, b: Pair) {
   return (a[0].fret - b[0].fret) ** 2 + (a[1].fret - b[1].fret) ** 2;
 }
 
-export function guideLines(chords: Chord[]): [Target[], Target[]] {
-  const groups = chords.map(targets);
+export function guideLines(
+  chords: Chord[],
+  strings: StringPair = "EB",
+  high = false,
+): [Target[], Target[]] {
+  const groups = chords.map((c) => targets(c, strings));
   type Step = { pair: Pair; cost: number; prev?: Step };
   let best: Step | undefined;
   // Try each starting shape so that the last change back to bar one also counts.
   for (const first of groups[0] ?? []) {
-    let steps: Step[] = [{ pair: first, cost: 0 }];
-    for (const group of groups.slice(1)) {
+    let steps: Step[] = [
+      { pair: first, cost: positionCost(first, high, chords[0]) },
+    ];
+    for (const [i, group] of groups.slice(1).entries()) {
       steps = group.map((pair) => {
         const cost = (s: Step) => s.cost + motion(s.pair, pair);
         const prev = steps.reduce((a, b) => (cost(a) <= cost(b) ? a : b));
-        return { pair, cost: cost(prev), prev };
+        return {
+          pair,
+          cost: cost(prev) + positionCost(pair, high, chords[i + 1]),
+          prev,
+        };
       });
     }
     for (const step of steps) {

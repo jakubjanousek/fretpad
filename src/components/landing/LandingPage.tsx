@@ -17,16 +17,17 @@ const study = makeStudy("C");
 const labels = ["1", "2", "3", "4"];
 const views = [
   {
-    mode: "studio",
-    name: "Guide Lines",
-    href: "/studio",
-    detail: "Follow the thirds and sevenths as they move from chord to chord.",
-  },
-  {
     mode: "studio-fretboard",
     name: "Fretboard",
     href: "/studio?view=fretboard",
     detail: "Find chord tones across the neck and see where to land next.",
+  },
+  {
+    mode: "studio",
+    name: "Two Voices",
+    href: "/studio?view=guide-lines",
+    detail:
+      "Follow two notes from chord to chord and hear how they fit together.",
   },
   {
     mode: "studio-chords",
@@ -93,7 +94,7 @@ export function LandingPage({ initialTheme }: { initialTheme?: Theme }) {
     <div className={`${s.studio} ${h.home}`} data-theme={theme}>
       <SheetHeader theme={theme} onTheme={setTheme}>
         <Link
-          href="/studio?edit=1"
+          href="/studio?edit=1&view=fretboard"
           className={h.edit}
           onClick={() => trackEntry("studio-edit")}
         >
@@ -115,8 +116,8 @@ export function LandingPage({ initialTheme }: { initialTheme?: Theme }) {
             </p>
             <Link
               className={h.start}
-              href="/studio"
-              onClick={() => trackEntry("studio")}
+              href="/studio?view=fretboard"
+              onClick={() => trackEntry("studio-fretboard")}
             >
               Start improvising <ArrowRight size={18} />
             </Link>

@@ -86,8 +86,7 @@
 .tempo,
 .brand,
 .heading label,
-.heading span,
-.mini div {
+.heading span {
   display: flex;
   align-items: center;
 }
@@ -405,10 +404,12 @@
   background: var(--wash);
 }
 .line {
+  --active: var(--accent);
   color: var(--accent);
   pointer-events: none;
 }
 .line[data-voice="1"] {
+  --active: var(--second);
   color: var(--second);
 }
 .line svg {
@@ -472,22 +473,6 @@
 .shapeInfo {
   width: 13em;
 }
-.mini {
-  margin-left: auto;
-}
-.mini div {
-  font: 13px var(--mono);
-  gap: 0;
-}
-.mini span {
-  width: 48px;
-  height: 32px;
-  border-right: 1px solid var(--line);
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.mini span:before,
 .wire:before {
   content: "";
   position: absolute;
@@ -496,22 +481,8 @@
   background: currentColor;
   opacity: 0.45;
 }
-.mini span[data-nut="true"] {
-  border-right: 3px solid;
-}
-.mini span[data-nut="true"]:before,
 .wire[data-open="true"]:before {
   display: none;
-}
-.mini b {
-  border-radius: 50%;
-  background: var(--active);
-  color: var(--paper);
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  position: relative;
 }
 .transport {
   grid-area: transport;
@@ -681,9 +652,7 @@
   .tabs button {
     font-size: 14px;
   }
-  .mini {
-    display: none;
-  }
+
   .details {
     min-height: 104px;
   }
@@ -1006,5 +975,82 @@
 @media (max-width: 460px) {
   .edit span {
     display: none;
+  }
+}
+
+.view:has(.degree) {
+  min-height: clamp(284px, 25vw, 348px);
+}
+.degree,
+.fretLabel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 500 12px var(--mono);
+  color: var(--muted);
+}
+.fretLabel {
+  top: calc(100% + 10px);
+}
+.degree {
+  bottom: calc(100% + 10px);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-family: system-ui, sans-serif;
+  color: var(--active);
+}
+.voiceControls {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.voiceControls label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font: 500 12px var(--mono);
+}
+.voiceControls select {
+  color: var(--ink);
+  background: var(--paper);
+  font: 500 15px system-ui;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.assist {
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.assist[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--active);
+}
+.details:has(.voiceControls) {
+  flex-wrap: wrap;
+}
+.pairCue {
+  text-align: left;
+  color: var(--accent);
+}
+.transport .listen + .listen {
+  margin-left: 0;
+}
+.transport {
+  flex-wrap: wrap;
+}
+@media (max-width: 800px) {
+  .voiceControls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .fretLabel {
+    font-size: 11px;
   }
 }

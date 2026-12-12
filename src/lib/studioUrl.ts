@@ -1,9 +1,9 @@
-import { type StudyKey, studyKeys } from "@/app/studio/study";
+import { type StringPair, type StudyKey, studyKeys } from "@/app/studio/study";
 import type { MaxFrets } from "@/lib/types";
 
 export const studioViews = {
-  "guide-lines": "Guide Lines",
   fretboard: "Fretboard",
+  "guide-lines": "Two Voices",
   chords: "Chords",
 } as const;
 export type StudioView = keyof typeof studioViews;
@@ -31,6 +31,11 @@ export interface StudioExercise {
   degrees?: boolean;
   voice?: 0 | 1;
   melody?: boolean;
+  pair?: StringPair;
+  high?: boolean;
+  both?: boolean;
+  landing?: boolean;
+  pianoMuted?: boolean;
   choices?: Record<number, number>;
   sheet?: Worksheet;
 }
@@ -59,6 +64,7 @@ export function parseStudioUrl(query: StudioQuery) {
     choices[Number(index)] = Number(shape);
   }
   const view = get("view");
+  const pair = get("pair");
   const layout = get("print");
   const show = get("show");
   const labels = get("printLabels");
@@ -91,6 +97,14 @@ export function parseStudioUrl(query: StudioQuery) {
     name: (get("name") ?? "").trim().slice(0, titleLimit),
     task: (get("task") ?? "").trim().slice(0, taskLimit),
     voice: get("line") === "2" ? 1 : 0,
+    pair: pair === "BG" || pair === "GD" ? pair : "EB",
+    high: get("position") === "high",
+    both: get("hear") === "both",
+    landing:
+      get("landing") === undefined
+        ? view !== "fretboard"
+        : get("landing") === "1",
+    pianoMuted: get("piano") === "0",
     melody: get("melody") === "1",
     degrees: get("labels") === "intervals",
     choices,
@@ -123,6 +137,16 @@ export function buildStudioUrl(exercise: StudioExercise) {
   if (name) params.set("name", name);
   if (task) params.set("task", task);
   if (voice) params.set("line", "2");
+  if (exercise.pair && exercise.pair !== "EB")
+    params.set("pair", exercise.pair);
+  if (exercise.high) params.set("position", "high");
+  if (exercise.both) params.set("hear", "both");
+  if (
+    exercise.landing !== undefined &&
+    exercise.landing !== (view !== "fretboard")
+  )
+    params.set("landing", exercise.landing ? "1" : "0");
+  if (exercise.pianoMuted) params.set("piano", "0");
   if (melody) params.set("melody", "1");
   if (degrees) params.set("labels", "intervals");
   const shapes = Object.entries(choices ?? {}).map(([i, n]) => `${i}:${n}`);

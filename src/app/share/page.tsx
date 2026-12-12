@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 
 const example = buildStudioUrl({
   view: "fretboard",
+  landing: true,
   chords: "Dm7 G7|Cmaj7|Dm7 G7|Cmaj7",
   tempo: 80,
   name: "F to E on one string",
@@ -142,7 +143,15 @@ export default function SharePage() {
             <ul className="space-y-3 text-sm text-stone-300">
               <li>
                 Set <Code>view</Code> to <Code>chords</Code>,{" "}
-                <Code>fretboard</Code> or <Code>guide-lines</Code>.
+                <Code>fretboard</Code> or <Code>guide-lines</Code> (Two Voices).
+              </li>
+              <li>
+                Use <Code>landing=1</Code> for One Landing. Two Voices accepts
+                <Code> pair=EB</Code>, <Code>pair=BG</Code> or{" "}
+                <Code>pair=GD</Code>. Add <Code>position=high</Code> for a
+                higher register,
+                <Code> hear=both</Code> and <Code>melody=1</Code> to hear both
+                voices, or <Code>piano=0</Code> to accompany bass and drums.
               </li>
               <li>
                 For the built-in ii–V–I, use <Code>key=Bb</Code> instead of{" "}

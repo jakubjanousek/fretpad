@@ -4,13 +4,14 @@ import { Note } from "tonal";
 import { Button } from "@/components/ui/button";
 import { ChordDiagram } from "@/components/voicing/ChordDiagram";
 import { getFretNotesForChord } from "@/lib/fretboard";
+import { getIntervalName } from "@/lib/theory/chords";
 import { type Chord, type GuitarVoicing, STANDARD_TUNING } from "@/lib/types";
 import s from "./studio.module.css";
 import { spell, type Target } from "./study";
 
 const tuningMidi = [64, 59, 55, 50, 45, 40] as const;
 const strings = ["High E", "B", "G", "D", "A", "Low E"];
-const frets = Array.from({ length: 13 }, (_, i) => i);
+
 const studioPalette = {
   root: "var(--color-orange-500)",
   guideTone: "var(--color-blue-500)",
@@ -19,15 +20,18 @@ const studioPalette = {
 export function Fretboard({
   chord,
   target,
+  firstFret = 0,
   audition,
   degrees,
 }: {
   chord: Chord;
-  target: Target;
+  target?: Target;
+  firstFret?: number;
   audition: (midi: number[]) => void;
   degrees: boolean;
 }) {
-  const notes = getFretNotesForChord(chord);
+  const frets = Array.from({ length: 13 }, (_, i) => i + firstFret);
+  const notes = getFretNotesForChord(chord, { numFrets: firstFret + 12 });
   return (
     <section aria-label={`${chord.symbol} fretboard`} className={s.neck}>
       <span />
@@ -43,14 +47,17 @@ export function Fretboard({
               n &&
               chord.notes.find((p) => Note.chroma(p) === Note.chroma(n.note));
             const active =
-              i === (target.string === "E" ? 0 : 1) && fret === target.fret;
+              !!target &&
+              i < 4 &&
+              name === target.string &&
+              fret === target.fret;
             return (
               <span
                 key={fret}
                 className={s.wire}
                 data-open={fret === 0}
                 data-dot={
-                  (i === 2 && [3, 5, 7, 9].includes(fret)) ||
+                  (i === 2 && [3, 5, 7, 9, 15].includes(fret)) ||
                   (fret === 12 && (i === 1 || i === 3))
                 }
               >
@@ -140,6 +147,8 @@ export function Score({
 }
 
 export function GuideLines({
+  both = false,
+  showFrets = false,
   lines,
   bar,
   chords,
@@ -148,6 +157,8 @@ export function GuideLines({
   voice,
   onPick,
 }: {
+  both?: boolean;
+  showFrets?: boolean;
   lines: readonly Target[][];
   labels: string[];
   start: number;
@@ -162,10 +173,9 @@ export function GuideLines({
     const frets = line.slice(start, start + chords.length).map((n) => n.fret);
     const min = Math.min(...frets);
     const range = Math.max(...frets) - min;
-    const scale = 22 / Math.max(range, 2);
-    return frets.map(
-      (fret) => (v === 0 ? 26 : 74) + (min + range / 2 - fret) * scale,
-    );
+    const offset = showFrets ? (v === 0 ? 25 : 75) : v === 0 ? 26 : 74;
+    const scale = (showFrets ? 12 : 22) / Math.max(range, 2);
+    return frets.map((fret) => offset + (min + range / 2 - fret) * scale);
   });
   const y = (v: number, i: number) => heights[v]?.[i] ?? 0;
   return (
@@ -174,7 +184,7 @@ export function GuideLines({
         <div
           key={v}
           data-voice={v}
-          data-selected={v === voice}
+          data-selected={both || v === voice}
           className={s.line}
         >
           <svg
@@ -196,18 +206,42 @@ export function GuideLines({
               stroke="currentColor"
             />
           </svg>
-          {lines[v]?.slice(start, start + chords.length).map(({ note }, i) => (
-            <button
-              type="button"
-              key={i}
-              style={{ left: `${x(i)}%`, top: `${y(v, i)}%` }}
-              aria-pressed={voice === v && i === bar}
-              aria-label={`Bar ${labels[i]}, ${chords[i]?.symbol}, ${note}`}
-              onClick={() => onPick(v === 0 ? 0 : 1, i)}
-            >
-              {spell(note)}
-            </button>
-          ))}
+          {lines[v]
+            ?.slice(start, start + chords.length)
+            .map(({ note, fret, string }, i) => {
+              const chord = chords[i];
+              if (!chord) return null;
+              const tone = chord.notes.find(
+                (pitch) => Note.chroma(pitch) === Note.chroma(note),
+              );
+              const degree =
+                showFrets && tone
+                  ? spell(getIntervalName(chord.root, tone))
+                  : null;
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  style={{ left: `${x(i)}%`, top: `${y(v, i)}%` }}
+                  aria-pressed={(both || voice === v) && i === bar}
+                  aria-label={`Bar ${labels[i]}, ${chord.symbol}, ${note}`}
+                  aria-description={
+                    degree
+                      ? `Degree ${degree}, ${string === "E" ? "high E" : string} string, ${fret ? `fret ${fret}` : "open"}`
+                      : undefined
+                  }
+                  onClick={() => onPick(v === 0 ? 0 : 1, i)}
+                >
+                  {degree && <small className={s.degree}>{degree}</small>}
+                  {spell(note)}
+                  {showFrets && (
+                    <small className={s.fretLabel}>
+                      {string} · {fret || "open"}
+                    </small>
+                  )}
+                </button>
+              );
+            })}
         </div>
       ))}
     </section>

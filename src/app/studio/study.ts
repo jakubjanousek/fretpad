@@ -44,7 +44,18 @@ export function makeStudy(key: StudyKey) {
     lines: [line("E", four, three, 2), line("B", one, seven, 1)] as const,
   };
 }
-export type Target = ReturnType<typeof makeStudy>["lines"][number][number];
+export const stringPairs = {
+  EB: ["E", "B"],
+  BG: ["B", "G"],
+  GD: ["G", "D"],
+} as const;
+export type StringPair = keyof typeof stringPairs;
+export type Target = {
+  string: (typeof stringPairs)[StringPair][number];
+  note: string;
+  fret: number;
+  midi: number;
+};
 
 export function spell(note: string) {
   return note.replaceAll("b", "♭").replaceAll("#", "♯");

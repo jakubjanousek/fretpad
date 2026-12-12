@@ -31,15 +31,18 @@ vi.mock("@vercel/analytics", () => ({
 let loop: () => void;
 let advance: (bar: number, chord: number) => void;
 let backing: Progression;
+let pianoMuted: boolean;
 vi.mock("@/hooks/useAudioEngine", () => ({
   useAudioEngine: (options: {
     onChordChange: typeof advance;
     onLoop: typeof loop;
     progression: Progression;
+    backingTrack: { chordMuted: boolean };
   }) => {
     advance = options.onChordChange;
     loop = options.onLoop;
     backing = options.progression;
+    pianoMuted = options.backingTrack.chordMuted;
     return { start, stop, isReady: true };
   },
 }));
@@ -59,10 +62,11 @@ it("opens the studio from the homepage and keeps mic practice accessible", () =>
   render(<LandingPage />);
   const href = (name: string) =>
     screen.getByRole("link", { name }).getAttribute("href");
-  expect(href("Start improvising")).toBe("/studio");
+  expect(href("Start improvising")).toBe("/studio?view=fretboard");
+  expect(href("Two Voices")).toBe("/studio?view=guide-lines");
   expect(href("Chords")).toBe("/studio?view=chords");
   expect(href("Fretboard")).toBe("/studio?view=fretboard");
-  expect(href("Edit progression")).toBe("/studio?edit=1");
+  expect(href("Edit progression")).toBe("/studio?edit=1&view=fretboard");
   expect(
     within(screen.getByRole("contentinfo"))
       .getByRole("link", { name: "Legacy view" })
@@ -203,7 +207,7 @@ it("counts a successful Studio start and only the first loop per play without se
   ]);
 });
 
-it("starts the trio alone and only adds the selected melody in Guide Lines when requested", async () => {
+it("starts the trio alone and only adds the selected melody in Two Voices when requested", async () => {
   render(<Studio />);
   click("Play");
   await screen.findByRole("button", { name: "Stop" });
@@ -268,7 +272,7 @@ it("plays a pasted chart and follows both halves of a bar across views", async (
   click("Chords");
   expect(button("Bar 4b, D7").getAttribute("aria-pressed")).toBe("true");
   act(() => advance(5, 0));
-  click("Guide Lines");
+  click("Two Voices");
   expect(button("Bar 6, C7").getAttribute("aria-pressed")).toBe("true");
   act(() => advance(0, 0));
   expect(button("Bar 1a, Gm7").getAttribute("aria-pressed")).toBe("true");
@@ -414,7 +418,7 @@ it("keeps the selected line, bar and voicing when changing views", () => {
   expect(screen.getAllByRole("img", { name: /chord diagram/ })).toHaveLength(4);
   click("Next voicing");
   const shape = screen.getByText(/Shape \d+ of/).textContent;
-  click("Guide Lines");
+  click("Two Voices");
   expect(button("Bar 2, G7, B").getAttribute("aria-pressed")).toBe("true");
   click("Chords");
   expect(screen.getByText(/Shape \d+ of/).textContent).toBe(shape);
@@ -430,7 +434,7 @@ it("follows the same loop while switching views", async () => {
   expect(screen.getByLabelText("G7 fretboard")).toBeTruthy();
   expect(screen.getByText("121")).toBeTruthy();
   act(() => advance(2, 0));
-  click("Guide Lines");
+  click("Two Voices");
   expect(button("Bar 3, Cmaj7, E").getAttribute("aria-pressed")).toBe("true");
   expect(start).toHaveBeenCalledOnce();
   expect(stop).not.toHaveBeenCalled();
@@ -615,4 +619,118 @@ it("offers a playable, printable example from the public sharing guide", async (
   expect(screen.getByText("Hold F for G7.")).toBeTruthy();
   click("Bar 1b, G7");
   expect(screen.getByText("Move down one fret to E for Cmaj7.")).toBeTruthy();
+});
+
+it("opens a clean neck and remembers One Landing when shared", async () => {
+  await openStudio("?view=fretboard");
+  expect(screen.queryAllByLabelText(/, target$/)).toHaveLength(0);
+  click("One Landing");
+  expect(screen.getAllByLabelText(/, target$/)).toHaveLength(1);
+  expect(screen.getByText("Hold F for G7.")).toBeTruthy();
+  cleanup();
+  await openStudio();
+  expect(button("One Landing").getAttribute("aria-pressed")).toBe("true");
+  click("One Landing");
+  expect(screen.queryByText("Hold F for G7.")).toBeNull();
+});
+
+it("plays a common C and E across C and Am and offers another arrangement", async () => {
+  await openStudio("?view=guide-lines&chords=C%7CAm%7CF%7CG");
+  for (const name of ["Bar 1, C", "Bar 2, Am"]) {
+    click(name);
+    expect(audition).toHaveBeenLastCalledWith([60, 64]);
+  }
+  fireEvent.change(screen.getByLabelText("Position"), {
+    target: { value: "high" },
+  });
+  click("Bar 1, C");
+  expect(audition.mock.lastCall?.[0]).not.toEqual([60, 64]);
+});
+
+it("shares the string pair, both voices and piano mute without restarting the band", async () => {
+  await openStudio("?view=guide-lines&line=2");
+  fireEvent.change(screen.getByLabelText("String pair"), {
+    target: { value: "GD" },
+  });
+  fireEvent.change(screen.getByLabelText("Hear"), {
+    target: { value: "both" },
+  });
+  click("Play melody");
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  click("Piano");
+  expect(pianoMuted).toBe(true);
+  act(() => advance(1, 0));
+  expect(audition).toHaveBeenLastCalledWith([53, 59]);
+  expect(start).toHaveBeenCalledOnce();
+  click("Stop");
+  cleanup();
+  await openStudio();
+  expect(pianoMuted).toBe(true);
+  expect(
+    (screen.getByLabelText("String pair") as HTMLSelectElement).value,
+  ).toBe("GD");
+  expect((screen.getByLabelText("Hear") as HTMLSelectElement).value).toBe(
+    "both",
+  );
+  click("Fretboard");
+  expect(button("D string, fret 3, F, target")).toBeTruthy();
+});
+
+it("keeps C under the one-fret E to F change on the top two strings", async () => {
+  await openStudio("?view=guide-lines&chords=C%7CAm%7CF%7CG");
+  click("Bar 3, F");
+  expect(audition).toHaveBeenLastCalledWith([60, 65]);
+});
+it("offers the high B and G string inversion and keeps its target visible", async () => {
+  await openStudio("?view=guide-lines&pair=BG&position=high");
+  click("Bar 1, Dm7");
+  expect(audition).toHaveBeenLastCalledWith([65, 72]);
+  click("Fretboard");
+  expect(button("B string, fret 13, C, target")).toBeTruthy();
+});
+
+it("shows both movements and highlights both notes while listening to the pair", async () => {
+  await openStudio("?view=guide-lines&hear=both");
+  expect(button("Bar 1, Dm7, C").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Bar 1, Dm7, F").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("Hold F · C → B")).toBeTruthy();
+  click("Hear both notes");
+  expect(audition).toHaveBeenLastCalledWith([60, 65]);
+});
+
+it("offers distinct low and high positions for the built-in Bb study", async () => {
+  await openStudio("?view=guide-lines&key=Bb");
+  click("Bar 1, Cm7");
+  const low = audition.mock.lastCall?.[0] as number[];
+  fireEvent.change(screen.getByLabelText("Position"), {
+    target: { value: "high" },
+  });
+  click("Bar 1, Cm7");
+  const high = audition.mock.lastCall?.[0] as number[];
+  expect(Math.max(...high)).toBeGreaterThan(Math.max(...low));
+});
+
+it("shows the changing chord degree of a held note alongside its fingering", async () => {
+  await openStudio("?view=guide-lines");
+  for (const [name, degree] of [
+    ["Bar 1, Dm7, F", "♭3"],
+    ["Bar 2, G7, F", "♭7"],
+    ["Bar 3, Cmaj7, E", "3"],
+    ["Bar 1, Dm7, C", "♭7"],
+    ["Bar 2, G7, B", "3"],
+    ["Bar 3, Cmaj7, B", "7"],
+  ] as const) {
+    const note = button(name);
+    expect(within(note).getByText(degree)).toBeTruthy();
+    expect(note.getAttribute("aria-description")).toContain(degree);
+  }
+  expect(within(button("Bar 1, Dm7, F")).getByText("E · 1")).toBeTruthy();
+});
+
+it("uses the chord root for degrees after paging into a split slash chord bar", async () => {
+  await openStudio("?view=guide-lines&chords=C|Am|F|G|Dm7%2FA%20G7");
+  click("Next bars");
+  expect(within(button("Bar 5a, Dm7/A, F")).getByText("♭3")).toBeTruthy();
+  expect(within(button("Bar 5b, G7, F")).getByText("♭7")).toBeTruthy();
 });

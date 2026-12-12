@@ -38,7 +38,13 @@ import {
 import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
 import s from "./studio.module.css";
-import { makeStudy, type StudyKey, spell, studyKeys } from "./study";
+import {
+  makeStudy,
+  type StringPair,
+  type StudyKey,
+  spell,
+  studyKeys,
+} from "./study";
 import { useAudition } from "./useAudition";
 import {
   Fretboard,
@@ -88,6 +94,13 @@ export function Studio({
   const mode = studioViews[view];
   const [key, setKey] = useState<StudyKey>(initial.key ?? "C");
   const [voice, setVoice] = useState<0 | 1>(initial.voice ?? 0);
+  const [pair, setPair] = useState<StringPair>(initial.pair ?? "EB");
+  const [high, setHigh] = useState(initial.high ?? false);
+  const [both, setBoth] = useState(initial.both ?? false);
+  const [landing, setLanding] = useState(
+    initial.landing ?? initial.view === "guide-lines",
+  );
+  const [pianoMuted, setPianoMuted] = useState(initial.pianoMuted ?? false);
   const [degrees, setDegrees] = useState(initial.degrees ?? false);
   const [tempo, setTempo] = useState(initial.tempo ?? 120);
   const [playing, setPlaying] = useState(false);
@@ -123,6 +136,11 @@ export function Studio({
       tempo,
       degrees,
       voice,
+      pair,
+      high,
+      both,
+      landing,
+      pianoMuted,
       melody: hearLine,
       choices,
       sheet,
@@ -136,6 +154,11 @@ export function Studio({
       tempo,
       degrees,
       voice,
+      pair,
+      high,
+      both,
+      landing,
+      pianoMuted,
       hearLine,
       choices,
       sheet,
@@ -152,8 +175,8 @@ export function Studio({
 
   const { chords, path, voicingsPerChord } = useVoicingData(progression);
   const lines = useMemo(
-    () => (original ? guideLines(chords) : study.lines),
-    [chords, original, study],
+    () => guideLines(chords, pair, high),
+    [chords, pair, high],
   );
   const pages = useMemo(() => chartPages(progression), [progression]);
   const barCount = progression.bars.length;
@@ -186,7 +209,7 @@ export function Studio({
     tempo,
     metronome,
     style: jazzSwingStyle,
-    backingTrack: defaults.backingTrack,
+    backingTrack: { ...defaults.backingTrack, chordMuted: pianoMuted },
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,
     onLoop: () => {
@@ -202,10 +225,16 @@ export function Studio({
   const next = chords[upcoming];
   const target = lines[voice][index];
   const following = lines[voice][upcoming];
+  // Keep the same 13-fret window for the whole line whenever possible.
+  const lastFret = landing
+    ? lines[voice].reduce((max, n) => Math.max(max, n.fret), 12)
+    : 12;
+  const firstFret = Math.min(target?.fret ?? 0, lastFret - 12);
+
   const shape = shapes[index];
   const options = voicingsPerChord[index] ?? [];
   const shapeIndex = shape ? options.indexOf(shape) : -1;
-  const guide = mode === "Guide Lines";
+  const guide = view === "guide-lines";
   const comp = mode === "Chords";
   const playButton = useRef<HTMLButtonElement>(null);
 
@@ -230,11 +259,23 @@ export function Studio({
     return () => window.removeEventListener("keydown", onKey);
   }, [printOpen]);
 
+  const hearPair = useCallback(
+    (i: number) => {
+      const top = lines[0][i],
+        bottom = lines[1][i];
+      if (top && bottom) audition([bottom.midi, top.midi]);
+    },
+    [lines, audition],
+  );
+
   useEffect(() => {
     // Re-articulate held notes at each new bar, even across repeated chords.
     const note = lines[voice][index];
-    if (playing && guide && hearLine && note) audition([note.midi]);
-  }, [playing, guide, hearLine, lines, voice, index, audition]);
+    if (playing && guide && hearLine && note) {
+      if (both) hearPair(index);
+      else audition([note.midi]);
+    }
+  }, [playing, guide, hearLine, lines, voice, index, audition, both, hearPair]);
 
   async function togglePlay() {
     if (playing) {
@@ -261,6 +302,7 @@ export function Studio({
 
   function select(index: number) {
     if (!playing) setIndex(index);
+    if (guide) return hearPair(index);
     const selected = shapes[index];
     if (selected) audition(soundShape(selected));
   }
@@ -284,7 +326,7 @@ export function Studio({
     if (!chart) setKey("C");
   }
   if (!chord || !next || !target || !following || !page) return null;
-  const place = target.string === "E" ? "high E" : "B";
+  const place = target.string === "E" ? "high E" : target.string;
   const location = target.fret
     ? `Fret ${target.fret} on the ${place} string`
     : `Open ${place} string`;
@@ -293,6 +335,16 @@ export function Studio({
     target.fret === following.fret
       ? `Hold ${spell(target.note)}`
       : `Move ${target.fret > following.fret ? "down" : "up"} ${distance === 1 ? "one fret" : `${distance} frets`} to ${spell(following.note)}`;
+  const pairMovement = lines
+    .map((line) => {
+      const from = line[index],
+        to = line[upcoming];
+      if (!from || !to) return "";
+      return from.fret === to.fret
+        ? `Hold ${spell(from.note)}`
+        : `${spell(from.note)} → ${spell(to.note)}`;
+    })
+    .join(" · ");
   const chordDetails = (
     <div className={s.details}>
       {comp ? (
@@ -316,7 +368,19 @@ export function Studio({
             </Stepper>
           )}
         </>
-      ) : (
+      ) : guide && both ? (
+        <button
+          type="button"
+          className={s.pairCue}
+          aria-label="Hear both notes"
+          onClick={() => hearPair(index)}
+        >
+          <strong>
+            {spell(chord.symbol)} → {spell(next.symbol)}
+          </strong>
+          <p>{pairMovement}</p>
+        </button>
+      ) : guide || landing ? (
         <>
           <button
             type="button"
@@ -333,6 +397,16 @@ export function Studio({
             </p>
           </div>
         </>
+      ) : null}
+      {view === "fretboard" && (
+        <button
+          className={s.assist}
+          type="button"
+          aria-pressed={landing}
+          onClick={() => setLanding(!landing)}
+        >
+          One Landing
+        </button>
       )}
       {!guide && (
         <button
@@ -347,22 +421,43 @@ export function Studio({
         </button>
       )}
       {guide && (
-        <div className={s.mini} aria-hidden="true">
-          {["E", "B"].map((string) => (
-            <div key={string}>
-              {string}
-              {[0, 1, 2, 3].map((offset) => {
-                const f = Math.max(0, target.fret - 2) + offset;
-                return (
-                  <span key={f} data-nut={f === 0}>
-                    {string === target.string && target.fret === f ? (
-                      <b>{spell(target.note)}</b>
-                    ) : null}
-                  </span>
-                );
-              })}
-            </div>
-          ))}
+        <div className={s.voiceControls}>
+          <label>
+            String pair
+            <select
+              value={pair}
+              onChange={(e) => setPair(e.target.value as StringPair)}
+            >
+              <option value="EB">High E + B</option>
+              <option value="BG">B + G</option>
+              <option value="GD">G + D</option>
+            </select>
+          </label>
+          <label>
+            Position
+            <select
+              value={high ? "high" : "low"}
+              onChange={(e) => setHigh(e.target.value === "high")}
+            >
+              <option value="low">Lower</option>
+              <option value="high">Higher</option>
+            </select>
+          </label>
+          <label>
+            Hear
+            <select
+              value={both ? "both" : String(voice)}
+              onChange={(e) => {
+                setBoth(e.target.value === "both");
+                if (e.target.value !== "both")
+                  setVoice(e.target.value === "1" ? 1 : 0);
+              }}
+            >
+              <option value="0">Upper</option>
+              <option value="1">Lower</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
         </div>
       )}
     </div>
@@ -406,12 +501,20 @@ export function Studio({
           <Plus />
         </Button>
       </div>
+      <Button
+        variant="ghost"
+        className={s.listen}
+        aria-pressed={!pianoMuted}
+        onClick={() => setPianoMuted(!pianoMuted)}
+      >
+        Piano <span aria-hidden="true" />
+      </Button>
       {guide && (
         <Button
           variant="ghost"
           className={s.listen}
           aria-pressed={hearLine}
-          title="Play the selected line over the backing track"
+          title="Play the selected voice or both over the backing track"
           onClick={() => setHearLine(!hearLine)}
         >
           Play melody <span aria-hidden="true" />
@@ -613,6 +716,8 @@ export function Studio({
           >
             {guide ? (
               <GuideLines
+                both={both}
+                showFrets
                 chords={visible}
                 labels={page.labels}
                 start={startIndex}
@@ -620,10 +725,10 @@ export function Studio({
                 bar={withinPage}
                 voice={voice}
                 onPick={(v, i) => {
-                  setVoice(v);
+                  if (!both) setVoice(v);
                   if (!playing) setIndex(startIndex + i);
                   const picked = lines[v][startIndex + i];
-                  if (picked && (!playing || !hearLine || v === voice))
+                  if (picked && (!playing || !hearLine || both || v === voice))
                     audition([picked.midi]);
                 }}
               />
@@ -640,7 +745,8 @@ export function Studio({
               <Fretboard
                 degrees={degrees}
                 chord={chord}
-                target={target}
+                firstFret={firstFret}
+                target={landing ? target : undefined}
                 audition={audition}
               />
             )}
