@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFretboardDisplay } from "@/hooks/useFretboardDisplay";
 import { useResponsiveFrets } from "@/hooks/useResponsiveFrets";
 import { useScrollIndicator } from "@/hooks/useScrollIndicator";
+import { DOUBLE_MARKER_FRETS, FRET_MARKERS } from "@/lib/fretboard";
 import { getTargetStrength } from "@/lib/theory";
 import type {
   ApproachNote,
@@ -36,10 +37,6 @@ interface FretboardProps {
   showLegend?: boolean;
   showToolbar?: boolean;
 }
-
-// Fret markers positions (standard dots)
-const FRET_MARKERS = [3, 5, 7, 9, 12, 15, 17];
-const DOUBLE_MARKER_FRETS = [12];
 
 export function Fretboard({
   fretNotes,

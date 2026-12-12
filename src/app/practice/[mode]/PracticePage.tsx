@@ -1,5 +1,6 @@
 "use client";
 
+import { Printer } from "lucide-react";
 import { DM_Serif_Display } from "next/font/google";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,12 +10,14 @@ import { FeedbackToast } from "@/components/feedback/FeedbackToast";
 import { Fretboard } from "@/components/fretboard/Fretboard";
 import { PracticeNowPlaying } from "@/components/practice/PracticeNowPlaying";
 import { TipsToast } from "@/components/practice/TipsToast";
+import { PrintChart } from "@/components/progression/PrintChart";
 import { ProgressionEditor } from "@/components/progression/ProgressionEditor";
 import { TheoryPanel } from "@/components/theory/TheoryPanel";
 import { AudioInputScorecard } from "@/components/transport/AudioInputScorecard";
 import { ProgressBar } from "@/components/transport/ProgressBar";
 import { TransportBar } from "@/components/transport/TransportBar";
 import { TransportDrawer } from "@/components/transport/TransportDrawer";
+import { Button } from "@/components/ui/button";
 import { CompVoicingsView } from "@/components/voicing/CompVoicingsView";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useFretboardData } from "@/hooks/useFretboardData";
@@ -60,6 +63,8 @@ export function PracticePage({ modeId }: PracticePageProps) {
     currentChordIndex,
   );
 
+  const [printOpen, setPrintOpen] = useState(false);
+  const printProps = { open: printOpen, onClose: () => setPrintOpen(false) };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const router = useRouter();
 
@@ -109,23 +114,34 @@ export function PracticePage({ modeId }: PracticePageProps) {
             >
               FretPad
             </Link>
-            {/* Mode toggle */}
-            <div className="flex items-center gap-1 rounded-full bg-surface-alt/70 p-0.5">
-              {TOGGLE_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => handleModeSwitch(mode.id)}
-                  className={cn(
-                    "text-xs font-medium px-3 py-1 rounded-full transition-colors",
-                    modeId === mode.id
-                      ? "bg-stone-700 text-stone-200"
-                      : "text-muted-foreground hover:text-stone-300",
-                  )}
-                >
-                  {mode.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-1 sm:gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Print chart"
+                onClick={() => setPrintOpen(true)}
+              >
+                <Printer />
+                <span className="hidden sm:inline">Print</span>
+              </Button>
+              {/* Mode toggle */}
+              <div className="flex items-center gap-1 rounded-full bg-surface-alt/70 p-0.5">
+                {TOGGLE_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => handleModeSwitch(mode.id)}
+                    className={cn(
+                      "text-xs font-medium px-3 py-1 rounded-full transition-colors",
+                      modeId === mode.id
+                        ? "bg-stone-700 text-stone-200"
+                        : "text-muted-foreground hover:text-stone-300",
+                    )}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -170,18 +186,21 @@ export function PracticePage({ modeId }: PracticePageProps) {
           )}
         >
           {modeId === "comp-with-voicings" ? (
-            <CompVoicingsView />
+            <CompVoicingsView printProps={printProps} key={progression.id} />
           ) : (
-            <Fretboard
-              fretNotes={fretNotes}
-              targetNotes={targetNoteData.targets}
-              ghostNotes={ghostNotes}
-              chromaticApproaches={targetNoteData.chromatic}
-              diatonicApproaches={targetNoteData.diatonic}
-              arpeggioConnections={arpeggioConnections}
-              showLegend
-              showToolbar={!isPlaying}
-            />
+            <>
+              <PrintChart {...printProps} />
+              <Fretboard
+                fretNotes={fretNotes}
+                targetNotes={targetNoteData.targets}
+                ghostNotes={ghostNotes}
+                chromaticApproaches={targetNoteData.chromatic}
+                diatonicApproaches={targetNoteData.diatonic}
+                arpeggioConnections={arpeggioConnections}
+                showLegend
+                showToolbar={!isPlaying}
+              />
+            </>
           )}
         </div>
 

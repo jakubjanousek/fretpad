@@ -48,7 +48,7 @@ export function useTransportControls() {
     incrementLoopCount();
   }, [incrementLoopCount]);
 
-  const { start, stop, resume } = useAudioEngine({
+  const { start, stop, resume, isReady, fallback } = useAudioEngine({
     progression,
     tempo,
     style,
@@ -61,11 +61,12 @@ export function useTransportControls() {
   });
 
   const handlePlay = useCallback(async () => {
+    if (!isReady) return;
     resetLoopCount();
     await start();
     setIsPlaying(true);
     track("session_start", { mode: activeMode ?? "unknown", tempo });
-  }, [start, setIsPlaying, resetLoopCount, activeMode, tempo]);
+  }, [isReady, start, setIsPlaying, resetLoopCount, activeMode, tempo]);
 
   const handleStopClick = useCallback(() => {
     const sessionLoopCount = loopCount;
@@ -103,6 +104,8 @@ export function useTransportControls() {
   }, [resume]);
 
   return {
+    isReady,
+    fallback,
     isPlaying,
     tempo,
     tempoRamp,

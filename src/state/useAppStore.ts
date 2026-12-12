@@ -88,7 +88,7 @@ export const useAppStore = create<AppState>()(
             state.backingTrack.drumsMuted = false;
           }
           if (state.backingTrack.compingVariations === undefined) {
-            state.backingTrack.compingVariations = false;
+            state.backingTrack.compingVariations = true;
           }
         }
       },

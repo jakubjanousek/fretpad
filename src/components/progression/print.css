@@ -1,0 +1,308 @@
+.print-only {
+  display: none;
+}
+.print-preview {
+  position: fixed;
+  inset: 4vh max(3vw, calc((100vw - 1180px) / 2));
+  z-index: 51;
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  background: #292524;
+  border: 1px solid #44403c;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 20px 70px #0005;
+}
+.print-options {
+  background: #1c1917;
+  color: #fafaf9;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 14px;
+  overflow: auto;
+}
+.print-options select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #57534e;
+  border-radius: 8px;
+  background: #292524;
+  color: white;
+  padding: 8px;
+}
+.print-options input {
+  accent-color: #f97316;
+  vertical-align: middle;
+}
+.paper-scroll {
+  overflow: auto;
+  padding: 28px;
+}
+.chart-paper {
+  background: white;
+  color: black;
+  font-family: Helvetica, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  max-width: 210mm;
+  min-width: 560px;
+  min-height: 100%;
+  padding: 12mm;
+  margin: auto;
+  line-height: 1.2;
+}
+.chart-paper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1em;
+  padding-bottom: 5mm;
+  margin-bottom: 5mm;
+  border-bottom: 2pt solid;
+  break-after: avoid;
+}
+.chart-paper header > div:last-child {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 10pt;
+  line-height: 1.55;
+}
+.chart-paper h2 {
+  font:
+    bold 25pt / 1.1 Georgia,
+    serif;
+  margin-top: 2mm;
+  overflow-wrap: anywhere;
+}
+.chart-paper small {
+  font-size: 9pt;
+  letter-spacing: 0.06em;
+  display: block;
+  font-weight: 500;
+}
+.music-row,
+.neck-row {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  padding: 3mm 0;
+}
+.music-row {
+  display: grid;
+  list-style: none;
+}
+.music-row li {
+  border-left: 1pt solid;
+  padding: 0 1.5mm;
+}
+.music-row li:last-child {
+  border-right: 1pt solid;
+}
+.music-row:last-child li:last-child {
+  border-right: 3pt double;
+}
+.measure {
+  display: grid;
+  gap: 1mm;
+  align-items: start;
+}
+.symbol {
+  text-align: center;
+  min-width: 0;
+  container-type: inline-size;
+}
+.symbol span {
+  display: block;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+  white-space: nowrap;
+  margin: 1mm 0;
+}
+.symbol svg {
+  width: min(100%, 36mm);
+  height: auto;
+}
+.symbol svg [stroke] {
+  stroke: #111;
+}
+.symbol svg text:not([fill="white"]) {
+  fill: black;
+}
+.symbol svg circle:not([fill="none"]) {
+  fill: black;
+}
+.symbol svg rect {
+  fill: #888;
+}
+.neck-row {
+  display: grid;
+  grid-template-columns: 17% 83%;
+  align-items: center;
+  border-bottom: 1px solid #ccc;
+}
+.neck-row figcaption {
+  font-size: 16pt;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.chord-key {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1mm 0;
+  margin-top: 2mm;
+  color: #707070;
+  font-size: 9.5pt;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.chord-key div {
+  min-width: 6mm;
+  text-align: center;
+  padding: 0 0.6mm;
+  white-space: nowrap;
+}
+.chord-key dd {
+  font-weight: 400;
+  color: #777;
+}
+.neck-row small {
+  color: #707070;
+  margin-bottom: 2mm;
+}
+.print-neck {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.with-notes :is(.neck-row, .music-row) {
+  padding-bottom: 13mm;
+  border-bottom: 1px solid #aaa;
+}
+@media screen and (max-width: 760px) {
+  .print-preview {
+    inset: 0;
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+    border-radius: 0;
+  }
+  .print-options {
+    max-height: 48dvh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .print-options > div,
+  .print-options > button {
+    grid-column: span 2;
+  }
+  .print-options p {
+    display: none;
+  }
+  .paper-scroll {
+    padding: 10px;
+  }
+  .chart-paper {
+    padding: 4mm;
+    min-width: 0;
+  }
+  .chart-paper h2 {
+    font-size: 18pt;
+  }
+  .chart-paper small,
+  .chart-paper header > div:last-child {
+    font-size: 8pt;
+  }
+  .neck-row {
+    grid-template-columns: 23% 77%;
+  }
+  .neck-row figcaption {
+    font-size: 12pt;
+  }
+  .chord-key {
+    font-size: 10px;
+  }
+  .chord-key div {
+    min-width: 15px;
+    padding: 0 1px;
+  }
+  .print-options label {
+    min-width: 0;
+  }
+  .symbol svg {
+    max-width: 100%;
+  }
+  .music-row li {
+    padding: 0 2px;
+    min-width: 0;
+  }
+  .measure {
+    gap: 2px;
+  }
+  .chart-paper header {
+    gap: 4px;
+  }
+}
+@media print {
+  @page worksheet {
+    margin: 9mm 15mm;
+  }
+  .chart-paper:has(.neck-row) {
+    page: worksheet;
+  }
+  .chart-paper:has(.neck-row) header {
+    padding-bottom: 2mm;
+    margin-bottom: 2mm;
+  }
+  .neck-row {
+    /* Let the browser pack whole diagrams around the title and notes. */
+    min-height: 49mm;
+    padding: 0.5mm 0;
+  }
+  .with-notes .neck-row {
+    padding-bottom: 6mm;
+  }
+  @page {
+    margin: 13mm;
+    @bottom-center {
+      content: counter(page);
+      font:
+        9pt Helvetica,
+        sans-serif;
+    }
+  }
+  html:has(.chart-paper),
+  body:has(.chart-paper) {
+    background: white;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    height: auto;
+  }
+  body:has(.chart-paper) > :not(.print-preview, .print-only),
+  .print-options {
+    display: none;
+  }
+  .print-only,
+  .print-preview,
+  .paper-scroll,
+  .chart-paper {
+    display: block;
+    position: static;
+    overflow: visible;
+    min-height: 0;
+    min-width: 0;
+    max-width: none;
+    box-shadow: none;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: white;
+    transform: none;
+  }
+}

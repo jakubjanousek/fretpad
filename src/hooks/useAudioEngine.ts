@@ -16,6 +16,7 @@ import {
   scheduleCountIn,
   scheduleProgression,
 } from "@/lib/audio";
+import { createAcousticPair } from "@/lib/audio/instruments/trio";
 import type {
   BackingTrackConfig,
   MetronomeConfig,
@@ -46,6 +47,7 @@ interface AudioEngineReturn {
   stop: () => void;
   resume: () => Promise<void>;
   isReady: boolean;
+  fallback: boolean;
   audioContextState: AudioContextState;
 }
 
@@ -69,7 +71,9 @@ export function useAudioEngine({
   const metronomeRef = useRef<MetronomeInstrument | null>(null);
   const countInEventIdsRef = useRef<number[]>([]);
   const scheduledEventsRef = useRef<number[]>([]);
-  const isReadyRef = useRef(false);
+  const [sound, setSound] = useState<"loading" | "acoustic" | "fallback">(
+    "loading",
+  );
   const isPlayingRef = useRef(false);
   const loopIterationRef = useRef(0);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -138,49 +142,54 @@ export function useAudioEngine({
     };
   }, []);
 
-  // Initialize instruments based on style
+  // Commit one complete ensemble before playback. Mixer changes never rebuild it.
   useEffect(() => {
-    let aborted = false;
-
-    // Dispose previous instruments if they exist
-    bassRef.current?.dispose();
-    chordRef.current?.dispose();
-    drumsRef.current?.dispose();
-    metronomeRef.current?.dispose();
-
-    // Create new instruments based on style configuration
-    bassRef.current = createBassInstrument(style.instruments.bass);
-    chordRef.current = createChordInstrument(style.instruments.chord);
-    metronomeRef.current = createMetronomeInstrument(metronome.volume);
-
-    // Create drums — sample-based (async) or synth (sync)
-    if (style.instruments.drums?.type === "sample") {
-      // Start with synth drums as fallback while samples load
-      drumsRef.current = createDrumInstrument(backingTrack.drumsVolume);
-      createSampleDrumInstrument(backingTrack.drumsVolume).then(
-        (sampleDrums) => {
-          if (aborted) {
-            sampleDrums.dispose();
-            return;
-          }
-          // Swap synth drums for sample drums
-          drumsRef.current?.dispose();
-          drumsRef.current = sampleDrums;
-          setInstrumentVersion((v) => v + 1);
-        },
-      );
-    } else {
-      drumsRef.current = createDrumInstrument(backingTrack.drumsVolume);
+    let cancelled = false;
+    let timeout: ReturnType<typeof setTimeout>;
+    setSound("loading");
+    metronomeRef.current = createMetronomeInstrument(-12);
+    function fallback() {
+      if (cancelled || bassRef.current) return;
+      bassRef.current = createBassInstrument(style.instruments.bass);
+      chordRef.current = createChordInstrument(style.instruments.chord);
+      drumsRef.current = createDrumInstrument(-8);
+      setSound("fallback");
+      setInstrumentVersion((v) => v + 1);
     }
-
-    isReadyRef.current = true;
-    // Increment version to trigger volume effect after instrument recreation
-    setInstrumentVersion((v) => v + 1);
-
+    async function prepare() {
+      if (cancelled) return;
+      if (style.instruments.drums?.type !== "sample") {
+        fallback();
+        return;
+      }
+      timeout = setTimeout(fallback, 6500);
+      const pair = createAcousticPair();
+      let kit: DrumInstrument | undefined;
+      try {
+        kit = await createSampleDrumInstrument(-8);
+        await Tone.loaded();
+        if (!pair.loaded()) throw Error("Incomplete sound bank");
+        if (cancelled || bassRef.current) return;
+        bassRef.current = pair.bass;
+        chordRef.current = pair.chord;
+        drumsRef.current = kit;
+        setSound("acoustic");
+        setInstrumentVersion((v) => v + 1);
+      } catch {
+        fallback();
+      } finally {
+        clearTimeout(timeout);
+        if (bassRef.current !== pair.bass) {
+          pair.bass.dispose();
+          pair.chord.dispose();
+          kit?.dispose();
+        }
+      }
+    }
+    queueMicrotask(prepare);
     return () => {
-      aborted = true;
-      // Style and volume changes recreate instruments in place; transport control
-      // is handled separately so we do not kill active playback during resync.
+      cancelled = true;
+      clearTimeout(timeout);
       bassRef.current?.dispose();
       chordRef.current?.dispose();
       drumsRef.current?.dispose();
@@ -189,9 +198,12 @@ export function useAudioEngine({
       chordRef.current = null;
       drumsRef.current = null;
       metronomeRef.current = null;
-      isReadyRef.current = false;
     };
-  }, [style, metronome.volume, backingTrack.drumsVolume]);
+  }, [style]);
+
+  useEffect(() => {
+    metronomeRef.current?.setVolume(metronome.volume);
+  }, [metronome.volume]);
 
   useEffect(() => {
     const engineGeneration = engineGenerationRef.current;
@@ -451,7 +463,8 @@ export function useAudioEngine({
     start,
     stop,
     resume,
-    isReady: isReadyRef.current,
+    isReady: sound !== "loading",
+    fallback: sound === "fallback",
     audioContextState,
   };
 }

@@ -1,3 +1,4 @@
+import { Note } from "tonal";
 import * as Tone from "tone";
 import type { BassInstrument } from "@/lib/audio/instruments/bassInstrument";
 import type { ChordInstrument } from "@/lib/audio/instruments/chordInstrument";
@@ -19,16 +20,12 @@ import type {
   Progression,
   StyleDefinition,
 } from "@/lib/types";
+import { drumPhrase, pianoShape, walk } from "./arrangement";
 import {
   applyGrooveTemplate,
   getGrooveVelocityMultiplier,
 } from "./grooveTemplates";
-import {
-  getApproachNote,
-  getBassNote,
-  getVoicing,
-  getWalkingBassLine,
-} from "./voicings";
+import { getBassNote, getVoicing } from "./voicings";
 
 interface SchedulerInstruments {
   bass: BassInstrument;
@@ -192,33 +189,15 @@ function getChordPatternForSlot(
     (candidate) => candidate.slotBeats === chordBeats,
   );
 
-  if (slotPattern) {
-    const variants = useVariations ? slotPattern.variants : undefined;
-    return {
-      events:
-        variants?.[
-          getPatternVariantIndex(
-            barIndex,
-            chordIndex,
-            variants.length,
-            loopIteration,
-          )
-        ] ?? slotPattern.events,
-    };
-  }
-
-  const variants = useVariations ? pattern.variants : undefined;
-  return {
-    events:
-      variants?.[
-        getPatternVariantIndex(
-          barIndex,
-          chordIndex,
-          variants.length,
-          loopIteration,
-        )
-      ] ?? pattern.events,
-  };
+  const cell = slotPattern ?? pattern;
+  if (!useVariations || !cell.variants?.length) return { events: cell.events };
+  // Keep the first bar of each pair recognizable. Develop the second
+  // chorus with a pickup and use a different answer at the four-bar turn.
+  const busy = loopIteration % 3 === 1;
+  const phrase =
+    barIndex % 2 === 0 ? (busy ? 2 : 0) : barIndex % 4 === 3 ? 3 : 1;
+  const split = chordIndex === 0 ? (busy ? 2 : 0) : 1;
+  return { events: cell.variants[slotPattern ? split : phrase] ?? cell.events };
 }
 
 export function getHumanization(
@@ -442,13 +421,12 @@ function scheduleBassForBar(
     const nextChord = nextChordInfo
       ? parseChordSymbol(nextChordInfo.chord)
       : null;
-    const walkEvents = slotEvents.filter(({ event }) => event.type === "walk");
-    const walkingLine = getWalkingBassLine(slot.chord, {
-      octave: bassOctave,
-      steps: walkEvents.length,
-      variationIndex: variationIndex + slot.chordIndex,
-      nextChord,
-    });
+    const walkingLine = walk(
+      slot.chord,
+      nextChord ?? slot.chord,
+      slotEvents.length,
+      variationIndex + slot.chordIndex,
+    );
     let walkingLineIndex = 0;
 
     for (const {
@@ -483,32 +461,18 @@ function scheduleBassForBar(
       );
       const duration = resolveHumanizedDuration(
         event.duration,
-        humanization.durationOffsetBeats,
+        humanization.durationOffsetBeats -
+          (patternEventIndex === 3 ? 0.17 : 0.085),
       );
       const absoluteBeat = startBeat + eventBeat;
       const time = beatsToTime(absoluteBeat);
 
+      const pitch = walkingLine[walkingLineIndex++];
+      const noteToPlay =
+        (event.type === "walk" || event.type === "approach") && pitch
+          ? pitch
+          : getBassNote(slot.chord, event.degree ?? 1, bassOctave);
       const eventId = transport.schedule((audioTime) => {
-        const safeTime = Math.max(audioTime, Tone.now());
-        let noteToPlay: string;
-
-        if (event.type === "approach" && nextChord) {
-          noteToPlay = getApproachNote(nextChord, bassOctave);
-        } else if (event.type === "walk") {
-          noteToPlay =
-            walkingLine[walkingLineIndex] ??
-            getBassNote(slot.chord, 1, bassOctave, nextChord ?? undefined);
-          walkingLineIndex += 1;
-        } else {
-          const degree = event.degree ?? 1;
-          noteToPlay = getBassNote(
-            slot.chord,
-            degree,
-            bassOctave,
-            nextChord ?? undefined,
-          );
-        }
-
         const velocity = clamp(
           ((event.velocity ?? 0.8) + humanization.velocityOffset) *
             velocityMultiplier,
@@ -518,7 +482,7 @@ function scheduleBassForBar(
         bassInstrument.triggerAttackRelease(
           noteToPlay,
           duration,
-          safeTime,
+          audioTime,
           velocity,
         );
       }, time);
@@ -541,6 +505,7 @@ function scheduleChordPattern(
   chordBeats: number,
   chordInstrument: ChordInstrument,
   chordOctave: number,
+  pianoNotes: string[],
   instrumentOffsetBeats = 0,
   humanizationProfile?: HumanizationProfile,
   scheduleContext?: Pick<HumanizationContext, "barIndex" | "chordIndex">,
@@ -569,11 +534,12 @@ function scheduleChordPattern(
       velocityOffset: 0,
       durationOffsetBeats: 0,
     };
-    const baseChordBeat = applyTimingFeel(
-      resolveBarEventBeat(event, instrumentOffsetBeats),
-      swingRatio,
-      grooveTemplate,
-    );
+    // Swing must see the written eighth before any instrument delay.
+    const rawEventBeat = resolveBarEventBeat(event);
+    if (rawEventBeat >= chordBeats) continue;
+    const baseChordBeat =
+      applyTimingFeel(rawEventBeat, swingRatio, grooveTemplate) +
+      instrumentOffsetBeats;
     const maxChordDrift = (humanizationProfile?.timingBeats ?? 0) * 2;
     const eventBeat = clamp(
       baseChordBeat + humanization.timingOffsetBeats,
@@ -585,19 +551,36 @@ function scheduleChordPattern(
     if (eventBeat >= chordBeats) continue;
 
     const time = beatsToTime(absoluteBeat);
-    const duration = resolveHumanizedDuration(
-      event.duration,
-      humanization.durationOffsetBeats,
+    // Leave room for the sampled release before a new chord or attack.
+    const next = pattern[eventIndex + 1];
+    const end = next
+      ? Math.min(
+          chordBeats,
+          applyTimingFeel(
+            resolveBarEventBeat(next),
+            swingRatio,
+            grooveTemplate,
+          ),
+        )
+      : chordBeats;
+    const duration = beatsToTime(
+      Math.max(
+        0.08,
+        Math.min(
+          end - eventBeat - 0.13,
+          getDurationInBeats(event.duration) + humanization.durationOffsetBeats,
+        ),
+      ),
     );
-
-    const rawEventBeat = resolveBarEventBeat(event, instrumentOffsetBeats);
     const grooveVelocity = getGrooveVelocityMultiplier(
       rawEventBeat,
       grooveTemplate,
     );
     const eventId = transport.schedule((audioTime) => {
-      const safeTime = Math.max(audioTime, Tone.now());
-      const voicing = getVoicing(chord, event.voicingType, chordOctave);
+      const notes =
+        event.voicingType === "rootless"
+          ? pianoNotes
+          : getVoicing(chord, event.voicingType, chordOctave).notes;
       const velocity = clamp(
         ((event.velocity ?? 0.6) + humanization.velocityOffset) *
           velocityMultiplier *
@@ -607,9 +590,9 @@ function scheduleChordPattern(
       );
 
       chordInstrument.triggerAttackRelease(
-        voicing.notes,
+        notes,
         duration,
-        safeTime,
+        audioTime,
         velocity,
       );
     }, time);
@@ -732,19 +715,18 @@ function scheduleMetronome(
     const isDownbeat = beat % beatsPerBar === 0;
 
     const eventId = transport.schedule((audioTime) => {
-      const safeTime = Math.max(audioTime, Tone.now());
       if (isDownbeat && accentDownbeat) {
         metronomeInstrument.accent.triggerAttackRelease(
           METRONOME_ACCENT_NOTE,
           "32n",
-          safeTime,
+          audioTime,
           0.9,
         );
       } else {
         metronomeInstrument.click.triggerAttackRelease(
           METRONOME_CLICK_NOTE,
           "32n",
-          safeTime,
+          audioTime,
           0.7,
         );
       }
@@ -793,7 +775,8 @@ export function scheduleProgression(
   const beatsPerBar = progression.timeSignature.numerator;
   const instrumentOffsets = style.timing?.instrumentOffsets;
   const humanization = style.timing?.humanization;
-  const loopIteration = options?.loopIteration ?? 0;
+  const loopIteration =
+    options?.compingVariations === false ? 0 : (options?.loopIteration ?? 0);
   const baseSwingRatio = getTempoSwingRatio(options?.bpm ?? 120);
   const bassSwingRatio = 0.5 + (baseSwingRatio - 0.5) * (style.swing.bass ?? 0);
   const chordSwingRatio =
@@ -805,6 +788,8 @@ export function scheduleProgression(
   const phraseDynamics = style.timing?.phraseDynamics;
   const countInOffset = (options?.countInBars ?? 0) * beatsPerBar;
   let currentBeat = countInOffset;
+  let previousShape: number[] = [];
+  const vary = options?.compingVariations !== false;
 
   for (let barIndex = 0; barIndex < progression.bars.length; barIndex++) {
     const bar = progression.bars[barIndex];
@@ -848,6 +833,12 @@ export function scheduleProgression(
         loopIteration,
         options?.compingVariations !== false,
       ).events;
+      const nextSymbol = getNextChord(progression, barIndex, chordIndex)?.chord;
+      previousShape = pianoShape(
+        chord,
+        previousShape,
+        nextSymbol ? parseChordSymbol(nextSymbol) : null,
+      );
       const chordEventIds = scheduleChordPattern(
         transport,
         chordPatternEvents,
@@ -856,6 +847,7 @@ export function scheduleProgression(
         barChord.beats,
         instruments.chord,
         style.instruments.chord.octave,
+        previousShape.map((m) => Note.fromMidi(m)),
         instrumentOffsets?.chord ?? 0,
         humanization?.chord,
         { barIndex, chordIndex },
@@ -912,7 +904,14 @@ export function scheduleProgression(
         })();
         const drumEventIds = scheduleDrumsForBar(
           transport,
-          drumPatternEvents,
+          vary
+            ? drumPhrase(
+                drumPatternEvents,
+                barIndex,
+                progression.bars.length,
+                loopIteration,
+              )
+            : drumPatternEvents,
           barStartBeat,
           beatsPerBar,
           instruments.drums,

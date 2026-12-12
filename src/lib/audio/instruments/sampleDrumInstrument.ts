@@ -3,7 +3,7 @@ import type { DrumSound } from "@/lib/types";
 import type { DrumInstrument } from "./drumInstrument";
 
 interface VelocityLayer {
-  player: Tone.Player;
+  buffer: Tone.ToneAudioBuffer;
   maxVelocity: number;
 }
 
@@ -12,9 +12,9 @@ type SampleMap = Record<DrumSound, Array<{ url: string; maxVelocity: number }>>;
 /** Per-sound volume offsets in dB (relative to master), matching synth drum balance */
 const SOUND_VOLUME_OFFSETS: Record<DrumSound, number> = {
   kick: -8,
-  snare: -10,
-  hihat: -12,
-  hihatOpen: -10,
+  snare: -6,
+  hihat: -10,
+  hihatOpen: -14,
   ride: -8,
 };
 
@@ -36,7 +36,7 @@ const BRUSH_SAMPLES: SampleMap = {
     { url: "/samples/drums/brushes/hihat-open-hard.mp3", maxVelocity: 1.0 },
   ],
   ride: [
-    { url: "/samples/drums/brushes/ride-soft.mp3", maxVelocity: 0.6 },
+    { url: "/samples/drums/brushes/ride-soft.mp3", maxVelocity: 0.43 },
     { url: "/samples/drums/brushes/ride-hard.mp3", maxVelocity: 1.0 },
   ],
 };
@@ -51,7 +51,7 @@ export async function createSampleDrumInstrument(
   sampleKit: SampleMap = BRUSH_SAMPLES,
 ): Promise<DrumInstrument> {
   const drumBus = new Tone.Gain();
-  const highCut = new Tone.Filter(5000, "lowpass");
+  const highCut = new Tone.Filter(12500, "lowpass");
   const room = new Tone.Reverb({
     decay: 0.9,
     wet: 0.15,
@@ -61,25 +61,36 @@ export async function createSampleDrumInstrument(
 
   drumBus.chain(highCut, compressor, room, Tone.Destination);
 
-  // Build velocity layers for each sound
   const layers: Record<string, VelocityLayer[]> = {};
-
-  for (const [sound, samples] of Object.entries(sampleKit)) {
-    const soundLayers: VelocityLayer[] = [];
-    const soundOffset = SOUND_VOLUME_OFFSETS[sound as DrumSound] ?? -8;
-    for (const sample of samples) {
-      const player = new Tone.Player(sample.url);
-      player.volume.value = soundOffset;
-      player.connect(drumBus);
-      soundLayers.push({ player, maxVelocity: sample.maxVelocity });
-    }
-    // Sort by maxVelocity ascending so we pick the first matching layer
-    soundLayers.sort((a, b) => a.maxVelocity - b.maxVelocity);
-    layers[sound] = soundLayers;
+  const active = new Set<Tone.ToneBufferSource>();
+  const dispose = () => {
+    for (const source of active) source.dispose();
+    active.clear();
+    for (const layer of Object.values(layers).flat()) layer.buffer.dispose();
+    drumBus.dispose();
+    highCut.dispose();
+    compressor.dispose();
+    room.dispose();
+  };
+  try {
+    await Promise.all(
+      Object.entries(sampleKit).map(async ([sound, samples]) => {
+        layers[sound] = samples.map(({ maxVelocity }) => ({
+          buffer: new Tone.ToneAudioBuffer(),
+          maxVelocity,
+        }));
+        await Promise.all(
+          layers[sound].map(({ buffer }, i) =>
+            buffer.load(samples[i]?.url ?? ""),
+          ),
+        );
+        layers[sound].sort((a, b) => a.maxVelocity - b.maxVelocity);
+      }),
+    );
+  } catch (error) {
+    dispose();
+    throw error;
   }
-
-  // Wait for all samples to load
-  await Tone.loaded();
 
   // Set initial volume
   drumBus.gain.value = Tone.dbToGain(volume);
@@ -95,24 +106,26 @@ export async function createSampleDrumInstrument(
         soundLayers[soundLayers.length - 1];
       if (!layer) return;
 
-      const safeTime = Math.max(time, Tone.now());
-      // Stop any currently playing instance to avoid overlap
-      layer.player.stop(safeTime);
-      layer.player.start(safeTime);
+      // Each strike owns a source so the next ride hit never cuts its tail.
+      const source = new Tone.ToneBufferSource({ url: layer.buffer }).connect(
+        drumBus,
+      );
+      active.add(source);
+      source.onended = () => {
+        active.delete(source);
+        source.dispose();
+      };
+      // The hard ride recording is about 7 dB louder. Match the two
+      // layers at the crossover while retaining a little accent.
+      const trim = sound === "ride" && layer.maxVelocity === 1 ? -2 : 0;
+      const gain =
+        Tone.dbToGain(SOUND_VOLUME_OFFSETS[sound] + trim + 3.5) *
+        Math.sqrt(velocity / layer.maxVelocity);
+      source.start(time, 0, undefined, gain);
     },
     setVolume: (newVolume: number) => {
       drumBus.gain.value = Tone.dbToGain(newVolume);
     },
-    dispose: () => {
-      for (const soundLayers of Object.values(layers)) {
-        for (const layer of soundLayers) {
-          layer.player.dispose();
-        }
-      }
-      drumBus.dispose();
-      highCut.dispose();
-      room.dispose();
-      compressor.dispose();
-    },
+    dispose,
   };
 }

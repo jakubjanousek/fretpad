@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import {
+  PrintChart,
+  type PrintProps,
+} from "@/components/progression/PrintChart";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
 import type { GuitarVoicing, GuitarVoicingType } from "@/lib/types";
 import { useAppStore } from "@/state/useAppStore";
@@ -42,7 +46,7 @@ function filterToTypes(
   }
 }
 
-export function CompVoicingsView() {
+export function CompVoicingsView({ printProps }: { printProps: PrintProps }) {
   const progression = useAppStore((s) => s.progression);
   const currentBarIndex = useAppStore((s) => s.currentBarIndex);
   const currentChordIndex = useAppStore((s) => s.currentChordIndex);
@@ -119,6 +123,12 @@ export function CompVoicingsView() {
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      <PrintChart
+        {...printProps}
+        path={effectivePath}
+        initialLabels={labelMode}
+        key={String(printProps.open)}
+      />
       {/* Progression path — the main visualization */}
       <VoiceLeadingPath
         chords={chords}

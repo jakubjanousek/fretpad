@@ -232,7 +232,7 @@ export function TransportDrawer({ open, onOpenChange }: TransportDrawerProps) {
 
             <VolumeControl
               id="chord"
-              label="Chords"
+              label="Piano"
               volume={backingTrack.chordVolume}
               isMuted={backingTrack.chordMuted}
               onVolumeChange={(v) => setBackingTrackVolume("chord", v)}
@@ -255,7 +255,7 @@ export function TransportDrawer({ open, onOpenChange }: TransportDrawerProps) {
             {/* Comping Variations Toggle */}
             <div className="flex items-center justify-between pt-2">
               <Label className="text-xs text-muted-foreground">
-                Comping variations
+                Chorus variations
               </Label>
               <Button
                 variant={backingTrack.compingVariations ? "default" : "outline"}

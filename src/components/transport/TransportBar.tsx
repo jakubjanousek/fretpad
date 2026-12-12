@@ -27,6 +27,8 @@ export function TransportBar({
   const isMinimal = variant === "minimal";
   const {
     isPlaying,
+    isReady,
+    fallback,
     tempo,
     handlePlay,
     handleStopClick,
@@ -36,6 +38,16 @@ export function TransportBar({
 
   return (
     <>
+      {(!isReady || fallback) && (
+        <div
+          role="status"
+          className="fixed bottom-21 left-1/2 z-40 -translate-x-1/2 rounded-full bg-stone-900 px-3 py-1 text-xs text-stone-200"
+        >
+          {fallback
+            ? "Samples unavailable · Synth playback"
+            : "Loading acoustic trio…"}
+        </div>
+      )}
       <AudioInterruptedOverlay onResume={handleResume} />
       <div className="fixed bottom-0 left-0 right-0 z-40 safe-area-inset-bottom">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8 pb-3 sm:pb-4">
@@ -112,6 +124,7 @@ export function TransportBar({
                         handlePlay();
                       }}
                       aria-label="Play"
+                      disabled={!isReady}
                       className="hero-button h-12 w-12 rounded-full bg-orange-500 hover:bg-orange-400 border-orange-500 text-white shadow-lg shadow-orange-500/25 hover:shadow-orange-400/35 active:scale-95 transition-all duration-150"
                     >
                       <Play className="h-5 w-5 ml-0.5" />

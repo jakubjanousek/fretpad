@@ -42,7 +42,7 @@ export const createBackingTrackSlice: StateCreator<
     bassMuted: false,
     chordMuted: false,
     drumsMuted: false,
-    compingVariations: false,
+    compingVariations: true,
   },
 
   setBackingTrackVolume: (type, volume) => {

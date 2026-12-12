@@ -14,6 +14,10 @@ import type {
 } from "@/lib/types";
 import { STANDARD_TUNING } from "@/lib/types";
 
+// Fret markers positions (standard dots)
+export const FRET_MARKERS = [3, 5, 7, 9, 12, 15, 17];
+export const DOUBLE_MARKER_FRETS = [12];
+
 /**
  * All chromatic notes in order (using sharps)
  */

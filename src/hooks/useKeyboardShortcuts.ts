@@ -43,6 +43,7 @@ export function useKeyboardShortcuts({
       // Ignore if user is typing in an input field
       const target = event.target as HTMLElement;
       if (
+        target.closest?.('[role="dialog"]') ||
         target.tagName === "INPUT" ||
         target.tagName === "TEXTAREA" ||
         target.isContentEditable

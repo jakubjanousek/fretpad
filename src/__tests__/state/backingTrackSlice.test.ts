@@ -86,3 +86,8 @@ describe("backingTrackSlice", () => {
     });
   });
 });
+it("starts new sessions with chorus variations enabled", () => {
+  expect(useAppStore.getInitialState().backingTrack.compingVariations).toBe(
+    true,
+  );
+});

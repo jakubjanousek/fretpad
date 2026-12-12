@@ -1,4 +1,18 @@
-import type { StyleDefinition } from "@/lib/types";
+import type { ChordPatternEvent, StyleDefinition } from "@/lib/types";
+
+// Durations are written independently from placement. The offbeat answer
+// carries the accent, while the initial chord leaves space for the ride.
+function hit(
+  time: string,
+  duration: string,
+  velocity: number,
+): ChordPatternEvent {
+  return { time, duration, velocity, voicingType: "rootless" };
+}
+const charleston = [hit("0:0", "0:0:3", 0.24), hit("0:1:2", "0:1:1", 0.295)];
+const split = [hit("0:0", "4n", 0.265)];
+const answer = [hit("0:0:2", "4n", 0.275), hit("0:2", "0:1:1", 0.235)];
+const pickup = hit("0:3", "8n", 0.205);
 
 /**
  * Jazz Swing style with walking bass, syncopated piano comping, and ride cymbal.
@@ -22,7 +36,7 @@ export const jazzSwingStyle: StyleDefinition = {
   timing: {
     instrumentOffsets: {
       bass: 0.012, // Bass lays back a touch
-      chord: 0.055,
+      chord: 0.008,
       drums: 0,
     },
     pocket: {
@@ -41,10 +55,10 @@ export const jazzSwingStyle: StyleDefinition = {
         correlation: 0.55,
       },
       chord: {
-        timingBeats: 0.05,
+        timingBeats: 0.009,
         timingDirection: "centered",
-        velocityDelta: 0.1,
-        durationBeats: 0.08,
+        velocityDelta: 0.032,
+        durationBeats: 0.035,
         correlation: 0.35,
       },
       drums: {
@@ -57,6 +71,7 @@ export const jazzSwingStyle: StyleDefinition = {
     },
   },
   instruments: {
+    drums: { type: "sample" },
     bass: {
       octave: 2,
       volume: -7,
@@ -92,178 +107,22 @@ export const jazzSwingStyle: StyleDefinition = {
     },
     chord: {
       name: "comping",
-      events: [
-        {
-          time: "0:0",
-          duration: "8n",
-          voicingType: "rootless",
-          velocity: 0.34,
-        },
-        {
-          time: "0:1:2",
-          duration: "8n",
-          voicingType: "rootless",
-          velocity: 0.28,
-        },
-        {
-          time: "0:3",
-          duration: "8n",
-          voicingType: "rootless",
-          velocity: 0.32,
-        },
-      ],
+      events: charleston,
+      // Repeat the same pickup into beat three, then vary the answer.
       variants: [
-        // Beat 1, upbeat of 2, beat 4
-        [
-          {
-            time: "0:0",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.34,
-          },
-          {
-            time: "0:1:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.28,
-          },
-          {
-            time: "0:3",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.32,
-          },
-        ],
-        // Upbeat of 1, beat 3, upbeat of 4
-        [
-          {
-            time: "0:0:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.28,
-          },
-          {
-            time: "0:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.34,
-          },
-          {
-            time: "0:3:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.26,
-          },
-        ],
-        // Beat 1 with a late two-beat answer
-        [
-          {
-            time: "0:0",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.34,
-          },
-          {
-            time: "0:2:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.3,
-          },
-        ],
-        // Upbeat pickup with beat-2 answer
-        [
-          {
-            time: "0:0:2",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.28,
-          },
-          {
-            time: "0:1",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.33,
-          },
-          {
-            time: "0:3",
-            duration: "8n",
-            voicingType: "rootless",
-            velocity: 0.3,
-          },
-        ],
+        charleston,
+        answer,
+        [...charleston, pickup],
+        [hit("0:0", "0:1:1", 0.255), hit("0:2:2", "4n", 0.285)],
       ],
       slotVariants: [
         {
           slotBeats: 2,
-          events: [
-            {
-              time: "0:0",
-              duration: "8n",
-              voicingType: "rootless",
-              velocity: 0.32,
-            },
-            {
-              time: "0:1:2",
-              duration: "8n",
-              voicingType: "rootless",
-              velocity: 0.24,
-            },
-          ],
+          events: split,
           variants: [
-            // Beat 1 with an upbeat release
-            [
-              {
-                time: "0:0",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.32,
-              },
-              {
-                time: "0:1:2",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.24,
-              },
-            ],
-            // Upbeat pickup, but still inside the first beat
-            [
-              {
-                time: "0:0:2",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.26,
-              },
-              {
-                time: "0:1",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.3,
-              },
-            ],
-            // Short two-hit answer
-            [
-              {
-                time: "0:0",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.32,
-              },
-              {
-                time: "0:1",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.28,
-              },
-            ],
-            // Single clear statement for dense progressions
-            [
-              {
-                time: "0:0:2",
-                duration: "8n",
-                voicingType: "rootless",
-                velocity: 0.26,
-              },
-            ],
+            split,
+            [hit("0:0:2", "4n", 0.275)],
+            [hit("0:0", "8n", 0.23), hit("0:1", "8n", 0.255)],
           ],
         },
       ],
