@@ -412,3 +412,170 @@ it("transposes the chart, guide notes and fretboard together", () => {
     }),
   ).toBeTruthy();
 });
+
+async function openStudio(search = window.location.search) {
+  const params = Object.fromEntries(new URLSearchParams(search));
+  render(await StudioPage({ searchParams: Promise.resolve(params) }));
+}
+
+it("bookmarks the selected key, view, labels and tempo without adding history entries", async () => {
+  const length = history.length;
+  await openStudio();
+  fireEvent.change(screen.getByLabelText("Key"), { target: { value: "Bb" } });
+  click("Chords");
+  click("Next voicing");
+  const shape = screen.getByText(/Shape \d+ of/).textContent;
+  click("Show degrees");
+  click("Decrease tempo");
+  expect(document.title).toBe("ii–V–I in Bb · 119 BPM · FretPad");
+  expect(history.length).toBe(length);
+  expect(location.pathname).toBe("/studio");
+  expect(new URLSearchParams(location.search).has("chords")).toBe(false);
+  cleanup();
+  await openStudio();
+  expect((screen.getByLabelText("Key") as HTMLSelectElement).value).toBe("Bb");
+  expect(button("Chords").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Show notes")).toBeTruthy();
+  expect(screen.getByText(/Shape \d+ of/).textContent).toBe(shape);
+  expect(screen.getByText("119")).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("copies a transposed split bar and assignment that a student can practice and print", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  await openStudio("?edit=1&tempo=80");
+  fireEvent.change(screen.getByLabelText("Chord progression"), {
+    target: { value: "| G/B F#m7 |" },
+  });
+  click("Apply progression");
+  fireEvent.change(screen.getByLabelText("Transpose"), {
+    target: { value: "2" },
+  });
+  click("Fretboard");
+  click("Share exercise");
+  const name = "Thirds & sevenths";
+  const task = "Play C♯ on beat 1. Repeat twice.";
+  fireEvent.change(screen.getByLabelText("Exercise title"), {
+    target: { value: name },
+  });
+  fireEvent.change(screen.getByLabelText("Instructions"), {
+    target: { value: task },
+  });
+  click("Copy link");
+  await screen.findByText("Link copied");
+  const url = new URL(writeText.mock.calls[0]?.[0]);
+  expect(url.href).toBe(location.href);
+  expect(url.searchParams.has("edit")).toBe(false);
+  expect(url.searchParams.get("chords")).toBe("| G/B F#m7 |");
+  cleanup();
+  history.replaceState(null, "", "/studio");
+  await openStudio(url.search);
+  expect(document.title).toBe(`${name} · 80 BPM · FretPad`);
+  expect(screen.getByText(task)).toBeTruthy();
+  expect(button("Bar 1a, A/C#")).toBeTruthy();
+  expect(button("Bar 1b, G#m7")).toBeTruthy();
+  expect(backing.bars).toHaveLength(1);
+  expect(start).not.toHaveBeenCalled();
+  fireEvent(window, new Event("beforeprint"));
+  const paper = within(screen.getByRole("article", { hidden: true }));
+  expect(paper.getByText(name)).toBeTruthy();
+  expect(paper.getByText(task)).toBeTruthy();
+  expect(paper.getByText(/80 BPM/)).toBeTruthy();
+  expect(paper.getAllByRole("figure", { hidden: true })).toHaveLength(2);
+  fireEvent(window, new Event("afterprint"));
+  click("Print chart");
+  const preview = within(screen.getByRole("dialog"));
+  expect(preview.getByText(task)).toBeTruthy();
+  expect(preview.getByRole("heading", { name })).toBeTruthy();
+});
+
+it("offers the current link for manual copying when clipboard access fails", async () => {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: undefined,
+  });
+  await openStudio("?chords=Am7%7CD7&view=chords&tempo=oops");
+  expect(document.title).toBe("Am7 | D7 · 120 BPM · FretPad");
+  click("Share exercise");
+  click("Copy link");
+  const field = (await screen.findByLabelText(
+    "Exercise link",
+  )) as HTMLInputElement;
+  expect(field.value).toBe(location.href);
+  expect(field.selectionEnd).toBe(field.value.length);
+});
+
+it("keeps a broken shared chart available for correction instead of sharing the default study", async () => {
+  history.replaceState(null, "", "/studio?chords=Am7%7CH7");
+  await openStudio();
+  expect(screen.getByRole("alert").textContent).toMatch(/bar 2.*H7/i);
+  expect(button("Share exercise").hasAttribute("disabled")).toBe(true);
+  expect(new URLSearchParams(location.search).get("chords")).toBe("Am7|H7");
+  click("Cancel");
+  expect(new URLSearchParams(location.search).has("chords")).toBe(false);
+});
+
+it("reopens the selected line and melody without starting playback", async () => {
+  await openStudio();
+  click("Bar 2, G7, B");
+  click("Play melody");
+  expect(new URLSearchParams(location.search).get("view")).toBe("guide-lines");
+  cleanup();
+  await openStudio();
+  expect(button("Play melody").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Bar 1, Dm7, C").getAttribute("aria-pressed")).toBe("true");
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("restores worksheet choices in the print preview and keyboard printout", async () => {
+  await openStudio("?view=fretboard&chords=Am7%7CAm7");
+  click("Print chart");
+  fireEvent.click(screen.getByLabelText("Group repeated chords"));
+  fireEvent.click(screen.getByLabelText("Space for notes"));
+  fireEvent.change(screen.getByLabelText("Frets"), { target: { value: "15" } });
+  click("Close preview");
+  cleanup();
+  await openStudio();
+  fireEvent(window, new Event("beforeprint"));
+  expect(screen.getAllByRole("figure", { hidden: true })).toHaveLength(1);
+  fireEvent(window, new Event("afterprint"));
+  click("Print chart");
+  expect((screen.getByLabelText("Frets") as HTMLSelectElement).value).toBe(
+    "15",
+  );
+  expect(
+    (screen.getByLabelText("Space for notes") as HTMLInputElement).checked,
+  ).toBe(true);
+});
+
+it("provides the same bookmark title before hydration and after opening a transposed link", async () => {
+  const { generateMetadata } = await import("@/app/studio/page");
+  const query = { chords: "G/B|Am7", shift: "2", tempo: "83" };
+  const meta = await generateMetadata({ searchParams: Promise.resolve(query) });
+  expect(meta.title).toEqual({ absolute: "A/C# | Bm7 · 83 BPM · FretPad" });
+  await openStudio(new URLSearchParams(query).toString());
+  expect(document.title).toBe(meta.title.absolute);
+});
+
+it("offers a playable, printable example from the public sharing guide", async () => {
+  const { default: SharePage } = await import("@/app/share/page");
+  render(<SharePage />);
+  const example =
+    screen
+      .getByRole("link", { name: /F to E on one string/i })
+      .getAttribute("href") ?? "";
+  expect(example).toMatch(/^\/studio\?/);
+  cleanup();
+  await openStudio(new URL(example, location.origin).search);
+  expect(button("Fretboard").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("80")).toBeTruthy();
+  expect(screen.getByText(/Hold F over Dm7 and G7/)).toBeTruthy();
+  expect(backing.bars).toHaveLength(4);
+  expect(screen.getByText("Hold F for G7.")).toBeTruthy();
+  click("Bar 1b, G7");
+  expect(screen.getByText("Move down one fret to E for Cmaj7.")).toBeTruthy();
+});

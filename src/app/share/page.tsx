@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_URL } from "@/lib/config";
+import { buildStudioUrl } from "@/lib/studioUrl";
 
 export const metadata: Metadata = {
   title: "Share-link format",
   description:
-    "How to construct a FretPad share link with a chord progression, tempo, and practice mode embedded — works with any LLM or chat surface.",
+    "Bookmark a guitar exercise or share a Studio link with the chords, tempo, instructions and printable worksheet included.",
   alternates: { canonical: "/share" },
   openGraph: {
     title: "FretPad share-link format",
@@ -14,6 +15,14 @@ export const metadata: Metadata = {
     url: `${SITE_URL}/share`,
   },
 };
+
+const example = buildStudioUrl({
+  view: "fretboard",
+  chords: "Dm7 G7|Cmaj7|Dm7 G7|Cmaj7",
+  tempo: 80,
+  name: "F to E on one string",
+  task: "Hold F over Dm7 and G7. Play the open high E over Cmaj7. Repeat four times.",
+});
 
 const EXAMPLES: { label: string; url: string }[] = [
   {
@@ -91,19 +100,80 @@ export default function SharePage() {
         <article className="prose prose-invert max-w-none space-y-10">
           <header className="space-y-4">
             <h1 className="text-4xl font-semibold tracking-tight text-stone-50">
-              Share-link format
+              Share a Studio exercise
             </h1>
             <p className="text-lg leading-relaxed text-muted-foreground">
-              Any chord progression, tempo, and practice mode can be embedded in
-              a FretPad URL. Send the link to a guitarist and it opens ready to
-              play — no setup. The format is plain query params so it works
-              equally well in a chat with ChatGPT, Claude, a blog post, or a
-              text message.
+              Set up a progression, view and tempo in{" "}
+              <Link className="text-orange-400" href="/studio">
+                Studio
+              </Link>
+              . Bookmark the page to return to this version. To send it to a
+              student, choose Share, add an optional title and instructions,
+              then choose Copy link.
+            </p>
+            <p className="text-muted-foreground">
+              Students can press Play or print the worksheet without an account.
+              Adjust the worksheet in Print before sharing. Anyone with the link
+              can read it, so leave out private details. Later changes on your
+              device don&apos;t change a link you already sent.
             </p>
           </header>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-stone-100">The format</h2>
+            <h2 className="text-xl font-semibold text-stone-100">
+              <Link href={example} className="text-orange-400">
+                Open F to E on one string →
+              </Link>
+            </h2>
+            <p>
+              Keep your finger on the first fret as Dm7 changes to G7, then lift
+              it for Cmaj7. Try the four-bar loop at 80 BPM.
+            </p>
+            <Pre>{SITE_URL + example}</Pre>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold text-stone-100">
+              Studio link format
+            </h2>
+            <Pre>
+              /studio?view=chords&amp;chords=F%23m7+B7%7CEmaj7&amp;tempo=90
+            </Pre>
+            <ul className="space-y-3 text-sm text-stone-300">
+              <li>
+                Set <Code>view</Code> to <Code>chords</Code>,{" "}
+                <Code>fretboard</Code> or <Code>guide-lines</Code>.
+              </li>
+              <li>
+                For the built-in ii–V–I, use <Code>key=Bb</Code> instead of{" "}
+                <Code>chords</Code>. For a custom chart, separate bars with{" "}
+                <Code>|</Code> and two equal chords in a bar with a space. Wrap
+                a single split bar in pipes, as in <Code>| Dm7 G7 |</Code>. Use{" "}
+                <Code>%23</Code> for a sharp, <Code>%7C</Code> for a pipe and{" "}
+                <Code>+</Code> for a space.
+              </li>
+              <li>
+                Set <Code>tempo</Code> to a whole number from 40 to 200 BPM. The
+                default is 120. For custom charts, <Code>shift</Code> transposes
+                by −6 to +6 semitones.
+              </li>
+              <li>
+                Use <Code>name</Code> for the title (up to 80 characters) and{" "}
+                <Code>task</Code> for the instructions (up to 240). Both appear
+                on the worksheet.
+              </li>
+              <li>
+                Use <Code>labels=intervals</Code> for degrees. Use Share in
+                Studio to include selected voicings, melody and print options
+                automatically.
+              </li>
+            </ul>
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="text-xl font-semibold text-stone-100">
+              Legacy practice links
+            </h2>
             <Pre>
               {`https://fretpad.com/practice/{mode}?chords={chords}&name={name}&tempo={bpm}`}
             </Pre>
@@ -115,7 +185,9 @@ export default function SharePage() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-stone-100">Parameters</h2>
+            <h2 className="text-xl font-semibold text-stone-100">
+              Legacy parameters
+            </h2>
             <dl className="space-y-5 text-sm leading-relaxed text-stone-300">
               <div>
                 <dt className="font-semibold text-stone-100">
@@ -126,9 +198,8 @@ export default function SharePage() {
                   within a bar with a single space. Use standard chord symbols
                   (e.g. <Code>Cmaj7</Code>, <Code>Dm7</Code>,{" "}
                   <Code>F#m7b5</Code>, <Code>Bb7</Code>, <Code>C/G</Code>,{" "}
-                  <Code>Edim7</Code>, <Code>C7sus4</Code>). Leave the{" "}
-                  <Code>|</Code> as a literal pipe character — don&apos;t
-                  URL-encode it.
+                  <Code>Edim7</Code>, <Code>C7sus4</Code>). Encode sharps as{" "}
+                  <Code>%23</Code>.
                 </dd>
               </div>
               <div>
@@ -145,8 +216,8 @@ export default function SharePage() {
                   <Code>tempo</Code> — optional
                 </dt>
                 <dd className="mt-1 text-muted-foreground">
-                  BPM, integer. Defaults to <Code>120</Code>. Reasonable range
-                  is roughly 40–240.
+                  BPM, integer. Defaults to <Code>120</Code>. Playback supports
+                  40–200 BPM.
                 </dd>
               </div>
               <div>
@@ -170,7 +241,9 @@ export default function SharePage() {
           </section>
 
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-stone-100">Examples</h2>
+            <h2 className="text-xl font-semibold text-stone-100">
+              Legacy examples
+            </h2>
             <ul className="space-y-5">
               {EXAMPLES.map((ex) => (
                 <li key={ex.url} className="space-y-2">

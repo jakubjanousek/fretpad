@@ -399,3 +399,11 @@
     transform: none;
   }
 }
+.worksheet-task {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 11pt;
+  line-height: 1.4;
+  margin-bottom: 4mm;
+  break-after: avoid;
+}

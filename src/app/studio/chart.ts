@@ -133,3 +133,18 @@ export function chartPages(progression: Progression) {
   });
   return pages;
 }
+
+export function studioTitle(
+  progression: Progression,
+  name: string,
+  tempo: number,
+) {
+  const summary =
+    name ||
+    progression.name ||
+    progression.bars
+      .slice(0, 4)
+      .map((bar) => bar.chords.map((c) => c.chord).join(" "))
+      .join(" | ");
+  return `${summary} · ${tempo} BPM · FretPad`;
+}

@@ -15,11 +15,25 @@ import { Button } from "@/components/ui/button";
 import { useAudioEngine } from "@/hooks/useAudioEngine";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
 import { jazzSwingStyle } from "@/lib/audio/styles";
+import {
+  buildStudioUrl,
+  type StudioExercise,
+  type StudioView,
+  studioViews,
+  type Worksheet,
+} from "@/lib/studioUrl";
 import { transposeProgression } from "@/lib/theory/transpose";
 import type { Progression } from "@/lib/types";
 import { useAppStore } from "@/state/useAppStore";
 import { ChartEditor } from "./ChartEditor";
-import { chartPages, formatChart, guideLines, readChart } from "./chart";
+import {
+  chartPages,
+  formatChart,
+  guideLines,
+  readChart,
+  studioTitle,
+} from "./chart";
+import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
 import s from "./studio.module.css";
 import { makeStudy, type StudyKey, spell, studyKeys } from "./study";
@@ -33,7 +47,7 @@ import {
   soundShape,
 } from "./Views";
 
-const modes = ["Guide Lines", "Fretboard", "Chords"] as const;
+const views = Object.keys(studioViews) as StudioView[];
 const metronome = {
   enabled: false,
   volume: -12,
@@ -43,43 +57,45 @@ const metronome = {
 const noop = () => {};
 
 export function Studio({
-  initialMode = "Guide Lines",
+  initialExercise: initial = { view: "guide-lines" },
   initialTheme,
   initialEdit = false,
-  initialChords,
-  initialShift = 0,
+  initialChords = initial.chords,
 }: {
-  initialMode?: (typeof modes)[number];
+  initialExercise?: StudioExercise;
   initialEdit?: boolean;
   initialTheme?: "light" | "dark";
   initialChords?: string;
-  initialShift?: number;
 }) {
   const [original, setOriginal] = useState(() =>
     initialChords ? (readChart(initialChords).progression ?? null) : null,
   );
-  const [shift, setShift] = useState(
-    Number.isInteger(initialShift) && Math.abs(initialShift) <= 6
-      ? initialShift
-      : 0,
-  );
+  const [shift, setShift] = useState(original ? (initial.shift ?? 0) : 0);
+  const [details, setDetails] = useState({
+    name: initial.name ?? "",
+    task: initial.task ?? "",
+  });
+  const [sheet, setSheet] = useState<Worksheet>(initial.sheet ?? {});
   const [printOpen, setPrintOpen] = useState(false);
   const [editing, setEditing] = useState(
-    initialEdit || Boolean(initialChords && !original),
+    initialEdit || (initialChords !== undefined && !original),
   );
-  const [draft, setDraft] = useState(initialChords ?? "");
+  const [draft, setDraft] = useState(initialChords);
   const [theme, setTheme] = useState(initialTheme);
-  const [mode, setMode] = useState(initialMode);
-  const [key, setKey] = useState<StudyKey>("C");
-  const [voice, setVoice] = useState<0 | 1>(0);
-  const [degrees, setDegrees] = useState(false);
-  const [tempo, setTempo] = useState(120);
+  const [view, setView] = useState(initial.view);
+  const mode = studioViews[view];
+  const [key, setKey] = useState<StudyKey>(initial.key ?? "C");
+  const [voice, setVoice] = useState<0 | 1>(initial.voice ?? 0);
+  const [degrees, setDegrees] = useState(initial.degrees ?? false);
+  const [tempo, setTempo] = useState(initial.tempo ?? 120);
   const [playing, setPlaying] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState(false);
-  const [hearLine, setHearLine] = useState(false);
+  const [hearLine, setHearLine] = useState(initial.melody ?? false);
   const [index, setIndex] = useState(0);
-  const [choices, setChoices] = useState<Record<number, number>>({});
+  const [choices, setChoices] = useState<Record<number, number>>(
+    initial.choices ?? {},
+  );
   const study = useMemo(() => makeStudy(key), [key]);
   const progression = useMemo(
     () =>
@@ -90,6 +106,48 @@ export function Studio({
         : study.progression,
     [original, shift, study],
   );
+  // Keep the original symbols separate from the shift so reopening never transposes twice.
+  const source = useMemo(
+    () => (original ? formatChart(original) : undefined),
+    [original],
+  );
+  const exercise = useMemo(
+    () => ({
+      ...details,
+      view,
+      key,
+      chords: source,
+      shift,
+      tempo,
+      degrees,
+      voice,
+      melody: hearLine,
+      choices,
+      sheet,
+    }),
+    [
+      details,
+      view,
+      key,
+      source,
+      shift,
+      tempo,
+      degrees,
+      voice,
+      hearLine,
+      choices,
+      sheet,
+    ],
+  );
+  useEffect(() => {
+    if (editing) return;
+    const url = buildStudioUrl(exercise);
+    if (window.location.pathname + window.location.search !== url) {
+      window.history.replaceState(null, "", url);
+    }
+    document.title = studioTitle(progression, details.name, tempo);
+  }, [editing, exercise, progression, details.name, tempo]);
+
   const { chords, path, voicingsPerChord } = useVoicingData(progression);
   const lines = useMemo(
     () => (original ? guideLines(chords) : study.lines),
@@ -150,7 +208,7 @@ export function Studio({
         event.metaKey ||
         (event.target instanceof Element &&
           event.target.closest(
-            "button,select,input,textarea,[contenteditable]",
+            'button,select,input,textarea,[contenteditable],[role="dialog"]',
           ))
       )
         return;
@@ -201,11 +259,6 @@ export function Studio({
   }
   function closeEditor() {
     setEditing(false);
-    const url = new URL(window.location.href);
-    if (url.searchParams.has("edit")) {
-      url.searchParams.delete("edit");
-      window.history.replaceState(null, "", url);
-    }
   }
   function changeChart(chart: Progression | null, delta = 0) {
     setOriginal(chart);
@@ -213,16 +266,7 @@ export function Studio({
     setIndex(0);
     setChoices({});
     setEditing(false);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("edit");
-    if (chart) url.searchParams.set("chords", formatChart(chart));
-    else {
-      url.searchParams.delete("chords");
-      setKey("C");
-    }
-    if (delta) url.searchParams.set("shift", String(delta));
-    else url.searchParams.delete("shift");
-    window.history.replaceState(null, "", url);
+    if (!chart) setKey("C");
   }
   if (!chord || !next || !target || !following || !page) return null;
   const place = target.string === "E" ? "high E" : "B";
@@ -234,7 +278,7 @@ export function Studio({
     target.fret === following.fret
       ? `Hold ${spell(target.note)}`
       : `Move ${target.fret > following.fret ? "down" : "up"} ${distance === 1 ? "one fret" : `${distance} frets`} to ${spell(following.note)}`;
-  const details = (
+  const chordDetails = (
     <div className={s.details}>
       {comp ? (
         <>
@@ -279,7 +323,10 @@ export function Studio({
         <button
           type="button"
           className={s.labelToggle}
-          onClick={() => setDegrees(!degrees)}
+          onClick={() => {
+            setDegrees(!degrees);
+            setSheet({ ...sheet, labels: undefined });
+          }}
         >
           {degrees ? "Show notes" : "Show degrees"}
         </button>
@@ -385,6 +432,12 @@ export function Studio({
         >
           <Pencil size={15} /> Edit <span>progression</span>
         </button>
+        <ShareExercise
+          exercise={exercise}
+          onSave={setDetails}
+          theme={theme}
+          disabled={editing || starting}
+        />
         <button
           className={s.print}
           type="button"
@@ -410,6 +463,11 @@ export function Studio({
         initialLabels={degrees ? "intervals" : "notes"}
         studio={{
           progression,
+          name: details.name,
+          task: details.task,
+          sheet,
+          onSheet: setSheet,
+          onName: (name) => setDetails({ ...details, name }),
           tempo,
           theme,
           layout: guide ? "chart" : comp ? "voicings" : "neck",
@@ -417,7 +475,7 @@ export function Studio({
       />
       {editing && (
         <ChartEditor
-          initial={draft || formatChart(progression).replaceAll("|", " | ")}
+          initial={draft ?? formatChart(progression).replaceAll("|", " | ")}
           onCancel={closeEditor}
           onApply={(chart) => {
             if (chart && formatChart(chart) === formatChart(progression)) {
@@ -427,6 +485,12 @@ export function Studio({
             changeChart(chart);
           }}
         />
+      )}
+      {(details.name || details.task) && (
+        <section className={s.assignment} aria-label="Exercise">
+          {details.name && <h2>{details.name}</h2>}
+          {details.task && <p>{details.task}</p>}
+        </section>
       )}
       <div className={s.workspace}>
         <div className={s.heading}>
@@ -489,14 +553,19 @@ export function Studio({
           </span>
         </div>
         <nav aria-label="Practice view" className={s.tabs}>
-          {modes.map((m) => (
+          {views.map((m) => (
             <button
               type="button"
               key={m}
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
+              aria-pressed={view === m}
+              onClick={() => {
+                if (view !== m) {
+                  setView(m);
+                  setSheet({ ...sheet, layout: undefined, columns: undefined });
+                }
+              }}
             >
-              {m}
+              {studioViews[m]}
             </button>
           ))}
         </nav>
@@ -562,7 +631,7 @@ export function Studio({
               />
             )}
           </Score>
-          {details}
+          {chordDetails}
         </div>
         {transport}
       </div>

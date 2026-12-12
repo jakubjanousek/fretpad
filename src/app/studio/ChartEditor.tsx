@@ -16,7 +16,7 @@ export function ChartEditor({
   onApply: (progression: Progression | null) => void;
 }) {
   const [draft, setDraft] = useState(initial);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => readChart(initial).error ?? "");
   const [reset] = useState(() => formatChart(makeStudy("C").progression));
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {

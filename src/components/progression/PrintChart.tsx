@@ -18,6 +18,7 @@ import {
   FRET_MARKERS,
   getFretNotesForChord,
 } from "@/lib/fretboard";
+import { titleLimit, type Worksheet } from "@/lib/studioUrl";
 import { parseChordSymbol } from "@/lib/theory/chords";
 import { getTargetNotes } from "@/lib/theory/targetNotes";
 import type {
@@ -31,10 +32,11 @@ import { STANDARD_TUNING } from "@/lib/types";
 import { useAppStore } from "@/state/useAppStore";
 import "./print.css";
 
-type Layout = "chart" | "voicings" | "neck";
+type Layout = NonNullable<Worksheet["layout"]>;
 interface ChartProps {
   tempo: number;
   title: string;
+  task?: string;
   progression: Progression;
   layout: Layout;
   columns: number;
@@ -181,6 +183,7 @@ function rows<T>(items: T[], columns: number) {
 function Chart({
   tempo,
   title,
+  task,
   progression,
   layout,
   columns,
@@ -236,6 +239,7 @@ function Chart({
           {bars.length} {bars.length === 1 ? "bar" : "bars"}
         </div>
       </header>
+      {task && <p className="worksheet-task">{task}</p>}
       {layout === "neck"
         ? diagrams.map((d) => {
             const chord = parseChordSymbol(d.chord);
@@ -345,6 +349,11 @@ export interface PrintProps {
     tempo: number;
     layout: Layout;
     theme?: Theme;
+    name: string;
+    onName: (name: string) => void;
+    task: string;
+    sheet: Worksheet;
+    onSheet: (sheet: Worksheet) => void;
   };
 }
 export function PrintChart({
@@ -356,7 +365,9 @@ export function PrintChart({
 }: PrintProps) {
   const progression = useAppStore((s) => studio?.progression ?? s.progression);
   const tempo = useAppStore((s) => studio?.tempo ?? s.tempo);
-  const [title, setTitle] = useState(progression.name);
+  const defaultTitle = studio?.name || progression.name;
+  const [localTitle, setTitle] = useState(defaultTitle);
+  const title = open ? localTitle : defaultTitle;
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     // The browser snapshots the DOM as soon as beforeprint returns.
@@ -371,16 +382,23 @@ export function PrintChart({
     };
   }, [open]);
   const defaultLayout = studio?.layout ?? (path ? "voicings" : "chart");
-  const [layout, setLayout] = useState<Layout>(defaultLayout);
-  const [columns, setColumns] = useState(defaultLayout === "chart" ? 4 : 2);
-  const [labels, setLabels] = useState(initialLabels);
-  const [notes, setNotes] = useState(false);
-  const [group, setGroup] = useState(false);
+  const [localSheet, setLocalSheet] = useState<Worksheet>({});
+  const sheet = studio?.sheet ?? (open ? localSheet : {});
+  const update = (patch: Worksheet) =>
+    (studio?.onSheet ?? setLocalSheet)({ ...sheet, ...patch });
+  const {
+    layout = defaultLayout,
+    columns = layout === "chart" ? 4 : 2,
+    labels = initialLabels,
+    notes = false,
+    group = false,
+    frets: range,
+    show: override,
+  } = sheet;
   const practiceFrets = useAppStore((s) => (studio ? 12 : s.maxFrets));
   const target = useAppStore((s) => s.targetNoteMode);
   const scales = useAppStore((s) => s.showScaleTones);
-  const [range, setRange] = useState<MaxFrets>();
-  const [override, setOverride] = useState<TargetNoteMode>();
+
   const show =
     override ??
     (studio
@@ -391,7 +409,8 @@ export function PrintChart({
           ? "all"
           : "chord-tones");
   const props = {
-    title: open ? title : progression.name,
+    title,
+    task: studio?.task,
     tempo,
     progression,
     layout,
@@ -407,13 +426,7 @@ export function PrintChart({
   if (!open)
     return createPortal(
       <div className="print-only">
-        <Chart
-          {...props}
-          columns={defaultLayout === "voicings" ? 2 : 4}
-          layout={defaultLayout}
-          labels={initialLabels}
-          notes={false}
-        />
+        <Chart {...props} />
       </div>,
       document.body,
     );
@@ -451,7 +464,11 @@ export function PrintChart({
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                maxLength={studio ? titleLimit : undefined}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  studio?.onName(e.target.value.trim());
+                }}
                 placeholder="Chord progression"
               />
             </label>
@@ -462,8 +479,7 @@ export function PrintChart({
                 value={layout}
                 onChange={(e) => {
                   const value = e.target.value as Layout;
-                  setLayout(value);
-                  setColumns(value === "chart" ? 4 : 2);
+                  update({ layout: value, columns: undefined });
                 }}
               >
                 <option value="chart">Chord chart</option>
@@ -476,7 +492,9 @@ export function PrintChart({
                 Bars per row
                 <select
                   value={columns}
-                  onChange={(e) => setColumns(Number(e.target.value))}
+                  onChange={(e) =>
+                    update({ columns: e.target.value === "4" ? 4 : 2 })
+                  }
                 >
                   <option>2</option>
                   <option>4</option>
@@ -489,7 +507,7 @@ export function PrintChart({
                 <select
                   value={labels}
                   onChange={(e) =>
-                    setLabels(e.target.value as DiagramLabelMode)
+                    update({ labels: e.target.value as DiagramLabelMode })
                   }
                 >
                   <option value="notes">Notes</option>
@@ -506,7 +524,7 @@ export function PrintChart({
                   <select
                     value={show}
                     onChange={(e) =>
-                      setOverride(e.target.value as TargetNoteMode)
+                      update({ show: e.target.value as Worksheet["show"] })
                     }
                   >
                     <option value="chord-tones">Chord tones</option>
@@ -520,7 +538,7 @@ export function PrintChart({
                   <select
                     value={range ?? practiceFrets}
                     onChange={(e) =>
-                      setRange(Number(e.target.value) as MaxFrets)
+                      update({ frets: Number(e.target.value) as MaxFrets })
                     }
                   >
                     <option>12</option>
@@ -535,7 +553,7 @@ export function PrintChart({
                 <input
                   type="checkbox"
                   checked={group}
-                  onChange={(e) => setGroup(e.target.checked)}
+                  onChange={(e) => update({ group: e.target.checked })}
                 />{" "}
                 Group repeated chords
               </label>
@@ -544,7 +562,7 @@ export function PrintChart({
               <input
                 type="checkbox"
                 checked={notes}
-                onChange={(e) => setNotes(e.target.checked)}
+                onChange={(e) => update({ notes: e.target.checked })}
               />{" "}
               Space for notes
             </label>
