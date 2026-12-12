@@ -1,0 +1,255 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Fragment } from "react";
+import { Note } from "tonal";
+import { Button } from "@/components/ui/button";
+import { ChordDiagram } from "@/components/voicing/ChordDiagram";
+import { getFretNotesForChord } from "@/lib/fretboard";
+import { type Chord, type GuitarVoicing, STANDARD_TUNING } from "@/lib/types";
+import s from "./studio.module.css";
+import { spell, type Target } from "./study";
+
+const tuningMidi = [64, 59, 55, 50, 45, 40] as const;
+const strings = ["High E", "B", "G", "D", "A", "Low E"];
+const frets = Array.from({ length: 13 }, (_, i) => i);
+const studioPalette = {
+  root: "var(--color-orange-500)",
+  guideTone: "var(--color-blue-500)",
+  chordTone: "var(--color-emerald-500)",
+};
+export function Fretboard({
+  chord,
+  target,
+  audition,
+  degrees,
+}: {
+  chord: Chord;
+  target: Target;
+  audition: (midi: number[]) => void;
+  degrees: boolean;
+}) {
+  const notes = getFretNotesForChord(chord);
+  return (
+    <section aria-label={`${chord.symbol} fretboard`} className={s.neck}>
+      <span />
+      {frets.map((f) => (
+        <small key={f}>{f}</small>
+      ))}
+      {STANDARD_TUNING.map((name, i) => (
+        <Fragment key={strings[i]}>
+          <small>{name}</small>
+          {frets.map((fret) => {
+            const n = notes.find((n) => n.string === i + 1 && n.fret === fret);
+            const pitch =
+              n &&
+              chord.notes.find((p) => Note.chroma(p) === Note.chroma(n.note));
+            const active =
+              i === (target.string === "E" ? 0 : 1) && fret === target.fret;
+            return (
+              <span
+                key={fret}
+                className={s.wire}
+                data-open={fret === 0}
+                data-dot={
+                  (i === 2 && [3, 5, 7, 9].includes(fret)) ||
+                  (fret === 12 && (i === 1 || i === 3))
+                }
+              >
+                {n && pitch && (
+                  <button
+                    type="button"
+                    className={
+                      n.isRoot
+                        ? "bg-orange-500"
+                        : n.isGuideTone
+                          ? "bg-blue-500"
+                          : "bg-emerald-500"
+                    }
+                    data-target={active}
+                    aria-label={`${strings[i]} string, ${fret ? `fret ${fret}` : "open"}, ${pitch}${active ? ", target" : ""}`}
+                    onClick={() => audition([(tuningMidi[i] ?? 0) + fret])}
+                  >
+                    {spell(degrees ? n.interval : pitch)}
+                  </button>
+                )}
+              </span>
+            );
+          })}
+        </Fragment>
+      ))}
+    </section>
+  );
+}
+
+export function GuideLines({
+  lines,
+  bar,
+  chords,
+  labels,
+  start,
+  voice,
+  onPick,
+}: {
+  lines: readonly Target[][];
+  labels: string[];
+  start: number;
+  bar: number;
+  chords: Chord[];
+  voice: number;
+  onPick: (voice: 0 | 1, bar: number) => void;
+}) {
+  const x = (i: number) => ((i + 0.5) * 100) / chords.length;
+  // Give a semitone enough room to read, even when both voices barely move.
+  const heights = lines.map((line, v) => {
+    const frets = line.slice(start, start + chords.length).map((n) => n.fret);
+    const min = Math.min(...frets);
+    const range = Math.max(...frets) - min;
+    const scale = 22 / Math.max(range, 2);
+    return frets.map(
+      (fret) => (v === 0 ? 26 : 74) + (min + range / 2 - fret) * scale,
+    );
+  });
+  const y = (v: number, i: number) => heights[v]?.[i] ?? 0;
+  return (
+    <section className={s.lines} aria-label="Two guide-tone melodies">
+      {[0, 1].map((v) => (
+        <div
+          key={v}
+          data-voice={v}
+          data-selected={v === voice}
+          className={s.line}
+        >
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d={chords
+                .map((_, i) => {
+                  const mid = (i * 100) / chords.length;
+                  return i === 0
+                    ? `M${x(i)} ${y(v, i)}`
+                    : `C${mid} ${y(v, i - 1)} ${mid} ${y(v, i)} ${x(i)} ${y(v, i)}`;
+                })
+                .join(" ")}
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+              stroke="currentColor"
+            />
+          </svg>
+          {lines[v]?.slice(start, start + chords.length).map(({ note }, i) => (
+            <button
+              type="button"
+              key={i}
+              style={{ left: `${x(i)}%`, top: `${y(v, i)}%` }}
+              aria-pressed={voice === v && i === bar}
+              aria-label={`Bar ${labels[i]}, ${chords[i]?.symbol}, ${note}`}
+              onClick={() => onPick(v === 0 ? 0 : 1, i)}
+            >
+              {spell(note)}
+            </button>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function soundShape(shape: GuitarVoicing) {
+  return shape.positions.flatMap((p) =>
+    p.fret < 0 ? [] : [(tuningMidi[p.string - 1] ?? 0) + p.fret],
+  );
+}
+
+export function Shapes({
+  chords,
+  shapes,
+  labels,
+  bar,
+  degrees,
+  pick,
+}: {
+  chords: Chord[];
+  shapes: (GuitarVoicing | undefined)[];
+  labels: string[];
+  bar: number;
+  degrees: boolean;
+  pick: (i: number) => void;
+}) {
+  return (
+    <div className={s.shapes}>
+      {chords.map((chord, i) => {
+        const shape = shapes[i];
+        return (
+          <button
+            type="button"
+            key={i}
+            aria-label={`Hear ${chord.symbol} voicing, bar ${labels[i]}`}
+            aria-pressed={i === bar}
+            disabled={!shape}
+            onClick={() => pick(i)}
+          >
+            {shape ? (
+              <ChordDiagram
+                palette={studioPalette}
+                size="xl"
+                root={chord.root}
+                voicing={{
+                  ...shape,
+                  positions: shape.positions.map((p) => ({
+                    ...p,
+                    note: p.note
+                      ? (chord.notes.find(
+                          (n) => Note.chroma(n) === Note.chroma(p.note ?? ""),
+                        ) ?? p.note)
+                      : p.note,
+                  })),
+                }}
+                guideTones={chord.guideTones}
+                labelMode={degrees ? "intervals" : "notes"}
+              />
+            ) : (
+              "No shape"
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Stepper({
+  label,
+  children,
+  change,
+  disabled = false,
+}: {
+  disabled?: boolean;
+  label: string;
+  children: React.ReactNode;
+  change: (direction: number) => void;
+}) {
+  return (
+    <div className={s.stepper}>
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={`Previous ${label}`}
+        disabled={disabled}
+        onClick={() => change(-1)}
+      >
+        <ChevronLeft />
+      </Button>
+      {children}
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={`Next ${label}`}
+        disabled={disabled}
+        onClick={() => change(1)}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+}

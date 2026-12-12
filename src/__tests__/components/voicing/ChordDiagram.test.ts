@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { COLORS, getNoteColor } from "@/components/voicing/ChordDiagram";
 
 describe("getNoteColor", () => {
+  it("uses the supplied palette for the same three note roles", () => {
+    const palette = { root: "clay", guideTone: "blue", chordTone: "sage" };
+    const note = { string: 1, fret: 0, note: "E" as const, isRoot: false };
+    expect(getNoteColor(note, ["E"], palette)).toBe("blue");
+    expect(getNoteColor(note, [], palette)).toBe("sage");
+    expect(getNoteColor({ ...note, isRoot: true }, ["E"], palette)).toBe(
+      "clay",
+    );
+  });
   it("returns root color for root notes", () => {
     const pos = { string: 6, fret: 3, isRoot: true, note: "C" as const };
     expect(getNoteColor(pos, ["E", "B"])).toBe(COLORS.root);

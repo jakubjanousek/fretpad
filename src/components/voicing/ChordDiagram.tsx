@@ -27,21 +27,24 @@ export const COLORS = {
   default: "#a8a29e", // stone-400
 } as const;
 
+type NotePalette = Record<"root" | "guideTone" | "chordTone", string>;
+
 export function getNoteColor(
   pos: GuitarFretPosition,
   guideTones?: NoteName[],
+  palette: NotePalette = COLORS,
 ): string {
-  if (pos.isRoot) return COLORS.root;
+  if (pos.isRoot) return palette.root;
   if (pos.note && guideTones?.length) {
     const chroma = Note.chroma(pos.note);
     if (
       chroma !== undefined &&
       guideTones.some((gt) => Note.chroma(gt) === chroma)
     ) {
-      return COLORS.guideTone;
+      return palette.guideTone;
     }
   }
-  return COLORS.chordTone;
+  return palette.chordTone;
 }
 
 /** Get short interval label (R, b3, 3, 5, b7, 7, etc.) relative to root */
@@ -84,6 +87,7 @@ interface ChordDiagramProps {
   showLabel?: boolean;
   guideTones?: NoteName[];
   labelMode?: DiagramLabelMode;
+  palette?: NotePalette;
   root?: string;
 }
 
@@ -94,6 +98,7 @@ export function ChordDiagram({
   showLabel = false,
   guideTones,
   labelMode = "notes",
+  palette,
   root,
 }: ChordDiagramProps) {
   const baseFret = voicing.baseFret;
@@ -239,7 +244,7 @@ export function ChordDiagram({
           const fretOffset = pos.fret - displayBaseFret;
           if (fretOffset < 0 || fretOffset >= FRETS_SHOWN) return null;
           const y = PADDING_TOP + (fretOffset + 0.5) * FRET_SPACING;
-          const color = getNoteColor(pos, guideTones);
+          const color = getNoteColor(pos, guideTones, palette);
 
           // Determine label text
           let label = "";

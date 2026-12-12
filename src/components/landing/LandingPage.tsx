@@ -278,18 +278,18 @@ export function LandingPage() {
               </h1>
 
               <p className="text-lg leading-relaxed text-muted-foreground max-w-xl">
-                A jazz backing track grooves under you. Chord tones light up on
-                the fretboard in time with the changes. Your mic listens and
-                scores your solo. No install, no account — open and play.
+                Bring your own progression or start with a ii–V–I. Follow two
+                melodies through the changes, find the notes on the fretboard,
+                or play chord voicings with a jazz trio.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
-                  href="/practice/outline-chord-changes"
+                  href="/studio"
                   onClick={() => {
-                    track("cta_click", { mode: "outline-chord-changes" });
+                    track("cta_click", { mode: "studio" });
                     posthog.capture("landing_cta_clicked", {
-                      mode: "outline-chord-changes",
+                      mode: "studio",
                     });
                   }}
                   className="group inline-flex items-center gap-2.5 rounded-full bg-stone-50 px-7 py-3.5 text-sm font-medium text-stone-900 transition-all hover:gap-3.5 hover:shadow-lg hover:shadow-orange-400/10 active:scale-[0.98]"
@@ -298,11 +298,11 @@ export function LandingPage() {
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
                 <Link
-                  href="/practice/comp-with-voicings"
+                  href="/studio?view=chords"
                   onClick={() => {
-                    track("cta_click", { mode: "comp-with-voicings" });
+                    track("cta_click", { mode: "studio-chords" });
                     posthog.capture("landing_cta_clicked", {
-                      mode: "comp-with-voicings",
+                      mode: "studio-chords",
                     });
                   }}
                   className="group inline-flex items-center gap-2.5 rounded-full border border-stone-700 px-7 py-3.5 text-sm font-medium text-stone-300 transition-all hover:border-orange-600/40 hover:text-stone-100 active:scale-[0.98]"
@@ -310,9 +310,12 @@ export function LandingPage() {
                   Practice voicings
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
-                <span className="text-sm text-muted-foreground">
-                  Free. Works in any browser.
-                </span>
+                <Link
+                  href="/practice/outline-chord-changes"
+                  className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-stone-100"
+                >
+                  <Mic className="size-4" /> Practice with mic
+                </Link>
               </div>
             </div>
 

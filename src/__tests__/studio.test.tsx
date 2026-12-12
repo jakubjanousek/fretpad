@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { Note } from "tonal";
+import { afterEach, expect, it, vi } from "vitest";
+import StudioPage from "@/app/studio/page";
+import { Studio } from "@/app/studio/Studio";
+import { makeStudy, studyKeys } from "@/app/studio/study";
+import { LandingPage } from "@/components/landing/LandingPage";
+import { getNoteAtFret } from "@/lib/fretboard";
+import { parseChordSymbol } from "@/lib/theory/chords";
+import type { Progression } from "@/lib/types";
+
+vi.mock("next/font/google", () => ({
+  DM_Serif_Display: () => ({ variable: "serif" }),
+}));
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
+
+const start = vi.fn();
+const stop = vi.fn();
+let advance: (bar: number, chord: number) => void;
+let backing: Progression;
+vi.mock("@/hooks/useAudioEngine", () => ({
+  useAudioEngine: (options: {
+    onChordChange: typeof advance;
+    progression: Progression;
+  }) => {
+    advance = options.onChordChange;
+    backing = options.progression;
+    return { start, stop, isReady: true };
+  },
+}));
+const audition = vi.fn();
+vi.mock("@/app/studio/useAudition", () => ({ useAudition: () => audition }));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/");
+});
+
+const button = (name: string) => screen.getByRole("button", { name });
+const click = (name: string) => fireEvent.click(button(name));
+
+it("opens the studio from the homepage and keeps mic practice accessible", () => {
+  render(<LandingPage />);
+  const href = (name: string) =>
+    screen.getByRole("link", { name }).getAttribute("href");
+  expect(href("Start improvising")).toBe("/studio");
+  expect(href("Practice voicings")).toBe("/studio?view=chords");
+  expect(href("Practice with mic")).toBe("/practice/outline-chord-changes");
+});
+
+it("opens voicings directly and drops the layout picker, including on old links", async () => {
+  render(
+    await StudioPage({
+      searchParams: Promise.resolve({
+        view: "chords",
+        layout: "bandstand",
+        chords: "Am7|D7",
+      }),
+    }),
+  );
+  expect(
+    screen.queryByRole("navigation", { name: "Studio layout" }),
+  ).toBeNull();
+  expect(button("Chords").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Bar 1, Am7")).toBeTruthy();
+});
+
+it("starts the trio alone and only adds the selected melody in Guide Lines when requested", async () => {
+  render(<Studio />);
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  act(() => advance(1, 0));
+  expect(audition).not.toHaveBeenCalled();
+  expect(button("Play melody").getAttribute("aria-pressed")).toBe("false");
+  click("Play melody");
+  expect(audition).toHaveBeenCalledOnce();
+  click("Chords");
+  expect(screen.queryByRole("button", { name: "Play melody" })).toBeNull();
+  act(() => advance(2, 0));
+  expect(audition).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
+});
+
+it("switches Lead Sheet to dark mode without resetting the chart or interrupting playback", async () => {
+  render(<Studio initialChords="F#m7|Ebm9" initialTheme="light" />);
+  click("Fretboard");
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  act(() => advance(1, 0));
+  click("Switch to dark mode");
+  expect(button("Switch to light mode")).toBeTruthy();
+  expect(screen.getByLabelText("Ebm9 fretboard")).toBeTruthy();
+  expect(stop).not.toHaveBeenCalled();
+  click("Chords");
+  expect(button("Switch to light mode")).toBeTruthy();
+  click("Switch to light mode");
+  expect(button("Switch to dark mode")).toBeTruthy();
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it("honors a saved dark preference on the first render", () => {
+  render(<Studio initialTheme="dark" />);
+  expect(button("Switch to light mode")).toBeTruthy();
+});
+
+function enterChart(value: string) {
+  click("Edit progression");
+  fireEvent.change(screen.getByLabelText("Chord progression"), {
+    target: { value },
+  });
+  click("Apply progression");
+}
+
+it("plays a pasted chart and follows both halves of a bar across views", async () => {
+  render(<Studio />);
+  enterChart("| Gm7 C7 | Fmaj7 |\n| B♭7 | Am7 D7 | Gm7 | C7 |");
+  expect(backing.bars).toHaveLength(6);
+  expect(backing.bars[0]?.chords).toEqual([
+    { chord: "Gm7", beats: 2 },
+    { chord: "C7", beats: 2 },
+  ]);
+  expect(button("Bar 1a, Gm7")).toBeTruthy();
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  act(() => advance(0, 1));
+  click("Fretboard");
+  expect(screen.getByLabelText("C7 fretboard")).toBeTruthy();
+  act(() => advance(3, 1));
+  expect(screen.getByLabelText("D7 fretboard")).toBeTruthy();
+  click("Chords");
+  expect(button("Bar 4b, D7").getAttribute("aria-pressed")).toBe("true");
+  act(() => advance(5, 0));
+  click("Guide Lines");
+  expect(button("Bar 6, C7").getAttribute("aria-pressed")).toBe("true");
+  act(() => advance(0, 0));
+  expect(button("Bar 1a, Gm7").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("navigates longer charts, preserves the chart in the URL and allows another edit", () => {
+  render(<Studio />);
+  enterChart("C | G/B | Am | F | Dm7 | G7");
+  expect(button("Bar 2, G/B").textContent).toContain("G/B");
+  click("Next bars");
+  expect(button("Bar 5, Dm7")).toBeTruthy();
+  click("Previous bars");
+  expect(new URLSearchParams(location.search).get("chords")).toBe(
+    "C|G/B|Am|F|Dm7|G7",
+  );
+  enterChart("Am");
+  expect(backing.bars).toHaveLength(1);
+  expect(button("Bar 1, Am").textContent).toContain("Am");
+  expect(
+    screen.getByLabelText("Two guide-tone melodies").querySelectorAll("button"),
+  ).toHaveLength(2);
+  click("Edit progression");
+  click("Reset to ii–V–I");
+  click("Apply progression");
+  expect(button("Bar 1, Dm7")).toBeTruthy();
+  expect(new URLSearchParams(location.search).has("chords")).toBe(false);
+});
+
+it("keeps the active chart intact if the draft has an invalid symbol", () => {
+  render(<Studio />);
+  enterChart("Am7 | H7 | Gmaj7");
+  expect(screen.getByRole("alert").textContent).toMatch(/bar 2.*H7/i);
+  click("Cancel");
+  expect(button("Bar 1, Dm7")).toBeTruthy();
+});
+
+it("keeps a single split bar intact when reopening the editor", () => {
+  render(<Studio />);
+  enterChart("| Dm7 G7 |");
+  expect(screen.getByText("1 bar", { exact: false })).toBeTruthy();
+  click("Edit progression");
+  click("Apply progression");
+  expect(button("Bar 1b, G7")).toBeTruthy();
+  expect(backing.bars).toHaveLength(1);
+});
+
+it("labels pages by whole bars and gives the editor focus for pasting", () => {
+  render(<Studio />);
+  click("Edit progression");
+  const field = screen.getByLabelText("Chord progression");
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: "Dm7 G7 | Cmaj7 | Am7 | G7" } });
+  click("Apply progression");
+  expect(screen.getByText("Bars 1–3 of 4")).toBeTruthy();
+  click("Next bars");
+  expect(screen.getByText("Bar 4 of 4")).toBeTruthy();
+});
+
+it("derives playable guide voices from the actual chords, including triads", () => {
+  render(<Studio />);
+  enterChart("F#m7b5 | B7 | Em | A7");
+  for (const [i, symbol] of ["F#m7b5", "B7", "Em", "A7"].entries()) {
+    const chord = parseChordSymbol(symbol);
+    const pitches = within(
+      screen.getByLabelText("Two guide-tone melodies"),
+    ).getAllByRole("button", { name: new RegExp(`^Bar ${i + 1},`) });
+    expect(pitches).toHaveLength(2);
+    const notes = pitches.map((p) =>
+      p.getAttribute("aria-label")?.split(", ").at(-1),
+    );
+    expect(new Set(notes).size).toBe(2);
+    expect(notes).toEqual(expect.arrayContaining(chord?.guideTones ?? []));
+    for (const n of notes) expect(chord?.notes).toContain(n);
+  }
+});
+
+it("opens a custom link and transposes the chart without dropping a slash bass", () => {
+  render(<Studio initialChords="G/B|Am|F|C" />);
+  fireEvent.change(screen.getByLabelText("Transpose"), {
+    target: { value: "2" },
+  });
+  expect(button("Bar 1, A/C#")).toBeTruthy();
+  expect(backing.bars[1]?.chords[0]?.chord).toBe("Bm");
+});
+
+it("plays the selected guide voice until muted and supports Space to start and stop", async () => {
+  render(<Studio />);
+  click("Bar 1, Dm7, C");
+  expect(audition).toHaveBeenLastCalledWith([60]);
+  click("Play melody");
+  fireEvent.keyDown(document.body, { code: "Space", key: " " });
+  await screen.findByRole("button", { name: "Stop" });
+  act(() => advance(1, 0));
+  expect(audition).toHaveBeenLastCalledWith([59]);
+  click("Play melody");
+  audition.mockClear();
+  act(() => advance(2, 0));
+  expect(audition).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, { code: "Space", key: " " });
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("spells flat-key notes consistently in the diagram and on the neck", () => {
+  render(<Studio />);
+  fireEvent.change(screen.getByLabelText("Key"), { target: { value: "F" } });
+  click("Chords");
+  expect(screen.queryAllByText("A♯")).toHaveLength(0);
+  expect(screen.getAllByText("B♭").length).toBeGreaterThan(0);
+});
+
+it("keeps both guide lines on playable frets and on thirds or sevenths in every key", () => {
+  expect(studyKeys).toHaveLength(12);
+  for (const key of studyKeys) {
+    const { progression, lines } = makeStudy(key);
+    expect(progression.bars).toHaveLength(4);
+    for (const line of lines) {
+      expect(line).toHaveLength(4);
+      line.forEach(({ note, string, fret }, i) => {
+        const chord = parseChordSymbol(
+          progression.bars[i]?.chords[0]?.chord ?? "",
+        );
+        expect(chord?.guideTones).toContain(note);
+        expect(fret).toBeGreaterThanOrEqual(0);
+        expect(fret).toBeLessThanOrEqual(12);
+        expect(Note.chroma(getNoteAtFret(string, fret))).toBe(
+          Note.chroma(note),
+        );
+      });
+    }
+  }
+});
+
+it("keeps the selected line, bar and voicing when changing views", () => {
+  render(<Studio />);
+  click("Bar 2, G7, B");
+  expect(screen.getByText("Open B string")).toBeTruthy();
+  click("Fretboard");
+  const board = screen.getByRole("region", { name: "G7 fretboard" });
+  expect(
+    within(board).getByRole("button", { name: "B string, open, B, target" }),
+  ).toBeTruthy();
+  click("Chords");
+  expect(screen.getAllByRole("img", { name: /chord diagram/ })).toHaveLength(4);
+  click("Next voicing");
+  const shape = screen.getByText(/Shape \d+ of/).textContent;
+  click("Guide Lines");
+  expect(button("Bar 2, G7, B").getAttribute("aria-pressed")).toBe("true");
+  click("Chords");
+  expect(screen.getByText(/Shape \d+ of/).textContent).toBe(shape);
+});
+
+it("follows the same loop while switching views", async () => {
+  render(<Studio />);
+  click("Increase tempo");
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  act(() => advance(1, 0));
+  click("Fretboard");
+  expect(screen.getByLabelText("G7 fretboard")).toBeTruthy();
+  expect(screen.getByText("121")).toBeTruthy();
+  act(() => advance(2, 0));
+  click("Guide Lines");
+  expect(button("Bar 3, Cmaj7, E").getAttribute("aria-pressed")).toBe("true");
+  expect(start).toHaveBeenCalledOnce();
+  expect(stop).not.toHaveBeenCalled();
+  click("Stop");
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("transposes the chart, guide notes and fretboard together", () => {
+  render(<Studio />);
+  fireEvent.change(screen.getByLabelText("Key"), { target: { value: "F" } });
+  click("Bar 1, Gm7, Bb");
+  click("Fretboard");
+  expect(
+    within(screen.getByLabelText("Gm7 fretboard")).getByRole("button", {
+      name: "High E string, fret 6, Bb, target",
+    }),
+  ).toBeTruthy();
+});
