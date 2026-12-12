@@ -10,7 +10,7 @@ const routes = new Set([
   "/studio",
   "/share",
   "/for-ai",
-  ...lessons.map((slug) => "/exercises/" + slug),
+  ...lessons.map((slug) => `/exercises/${slug}`),
   "/practice/outline-chord-changes",
   "/practice/learn-the-neck",
   "/practice/comp-with-voicings",
@@ -52,7 +52,7 @@ export function entrySource(referrer: string) {
     const { hostname, pathname } = new URL(referrer, origin);
     if (hostname === host) {
       return (
-        lessons.find((slug) => pathname === "/exercises/" + slug) ??
+        lessons.find((slug) => pathname === `/exercises/${slug}`) ??
         (pathname === "/for-ai" ? "guide" : "internal")
       );
     }
@@ -106,6 +106,9 @@ const allowed = [
   "section",
   "mode",
   "modeId",
+  "from_mode",
+  "to_mode",
+  "has_comment",
   "preset_type",
   "enabled",
   "loop_count",

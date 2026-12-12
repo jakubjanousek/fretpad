@@ -800,13 +800,15 @@ export function Studio({
         </div>
         {transport}
       </div>
-      {!playing && !editing && (
-        <StudioFeedback
-          key={String(session.prompt)}
-          stats={stats}
-          loops={lastLoops}
-          prompt={session.prompt}
-        />
+      {!playing && (
+        <div hidden={editing}>
+          <StudioFeedback
+            key={String(session.prompt)}
+            stats={stats}
+            loops={lastLoops}
+            prompt={session.prompt}
+          />
+        </div>
       )}
     </main>
   );

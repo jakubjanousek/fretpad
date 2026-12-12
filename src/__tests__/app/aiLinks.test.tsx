@@ -12,12 +12,15 @@ vi.mock("next/font/google", () => ({
 }));
 vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 it("exposes a crawlable guide with playable examples in all three views", async () => {
-  expect(sitemap().map((item) => item.url)).toContain(SITE_URL + "/for-ai");
+  expect(sitemap().map((item) => item.url)).toContain(`${SITE_URL}/for-ai`);
   expect(renderToStaticMarkup(<Share />)).toContain('href="/for-ai"');
   const text = readFileSync("public/llms.txt", "utf8");
   expect(text).toContain("https://fretpad.com/for-ai");
   const html = renderToStaticMarkup(await Guide());
   expect(html).toContain("%23");
+  expect(html).toContain('aria-label="FretPad"');
+  expect(html).toContain("C/E");
+  expect(html).toContain("Fmaj7#11");
   const views = new Set();
   for (const [, href = ""] of html.matchAll(/href="([^"]*\/studio\?[^"]*)"/g)) {
     const params = new URL(href.replaceAll("&amp;", "&"), SITE_URL)

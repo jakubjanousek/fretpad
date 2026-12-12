@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import s from "@/app/studio/studio.module.css";
 import { savedTheme, sheetFont } from "@/app/studio/theme";
+import { Logo } from "@/components/brand/Logo";
 
 export const metadata: Metadata = {
   title: "Make a guitar practice link with AI",
@@ -33,8 +34,7 @@ export default async function Guide() {
       <main className={s.studio} data-theme={await savedTheme()}>
         <header className={s.header}>
           <Link className={s.brand} href="/">
-            <i />
-            FretPad
+            <Logo />
           </Link>
           <Link href="/share">Sharing guide</Link>
         </header>
@@ -66,6 +66,18 @@ export default async function Guide() {
               beats each. Ask for clarification if the rhythm is unclear. Omit a
               link if it would change the music. Anyone with the link can read
               the task, including on the printed worksheet.
+            </p>
+          </section>
+          <section>
+            <h2 className="mb-3 text-xl font-semibold">
+              Write the chord symbols
+            </h2>
+            <p>
+              Use chord names such as Am7, D7, Gmaj7 or Bbmaj7. Write a slash
+              bass like C/E as <code>C%2FE</code> and Fmaj7#11 as{" "}
+              <code>Fmaj7%2311</code>. A single bar of Dm7 and G7 becomes{" "}
+              <code>%7CDm7+G7%7C</code>. Keep the task to 240 characters or
+              fewer and use + for spaces.
             </p>
           </section>
           <section>

@@ -29,7 +29,7 @@ export function StudioFeedback({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           rating,
-          mode: "studio-" + stats.view,
+          mode: `studio-${stats.view}`,
           tempo: stats.tempo,
           loopCount: loops,
           comment: comment.trim() || undefined,

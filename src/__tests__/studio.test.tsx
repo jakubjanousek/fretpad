@@ -1001,6 +1001,9 @@ it("requires both a loop and 60 visible seconds per play and prompts only after 
   click("Stop");
   expect(screen.getByText("Did you play along?")).toBeTruthy();
   click("Dismiss feedback");
+  click("Edit progression");
+  click("Edit progression");
+  expect(screen.queryByText("Did you play along?")).toBeNull();
   await play();
   tick(60000);
   act(() => loop());
