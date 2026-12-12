@@ -30,6 +30,7 @@ import { useAppStore } from "@/state/useAppStore";
 import { ChartEditor } from "./ChartEditor";
 import {
   chartPages,
+  defaultChart,
   formatChart,
   guideLines,
   readChart,
@@ -463,8 +464,34 @@ export function Studio({
     </div>
   );
 
+  const studyHeading = (
+    <>
+      ii–V–I in{" "}
+      <label>
+        {spell(key)}
+        <ChevronDown />
+        <select
+          aria-label="Key"
+          value={key}
+          disabled={playing || starting || editing}
+          onChange={(event) => {
+            setKey(event.currentTarget.value as StudyKey);
+            setChoices({});
+            setIndex(0);
+          }}
+        >
+          {studyKeys.map((k) => (
+            <option key={k} value={k}>
+              {spell(k)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+
   const transport = (
-    <div className={s.transport}>
+    <section className={s.transport} aria-label="Playback">
       <Button
         ref={playButton}
         className={s.play}
@@ -501,6 +528,10 @@ export function Studio({
           <Plus />
         </Button>
       </div>
+      <span className={s.rhythm}>
+        Swing · {progression.timeSignature.numerator}/
+        {progression.timeSignature.denominator}
+      </span>
       <Button
         variant="ghost"
         className={s.listen}
@@ -525,31 +556,11 @@ export function Studio({
       ) : fallback ? (
         <span className={s.fallback}>Synth backing</span>
       ) : null}
-    </div>
+    </section>
   );
   return (
     <main className={s.studio} data-voice={voice} data-theme={theme}>
       <SheetHeader theme={theme} onTheme={setTheme}>
-        <button
-          type="button"
-          className={s.edit}
-          aria-label="Edit progression"
-          aria-expanded={editing}
-          disabled={starting}
-          onClick={() => {
-            if (!editing) {
-              if (playing) {
-                stop();
-                setPlaying(false);
-              }
-              setDraft(formatChart(progression).replaceAll("|", " | ").trim());
-            }
-            if (editing) closeEditor();
-            else setEditing(true);
-          }}
-        >
-          <Pencil size={15} /> Edit <span>progression</span>
-        </button>
         <ShareExercise
           exercise={exercise}
           onSave={setDetails}
@@ -591,84 +602,58 @@ export function Studio({
           layout: guide ? "chart" : comp ? "voicings" : "neck",
         }}
       />
-      {editing && (
-        <ChartEditor
-          initial={draft ?? formatChart(progression).replaceAll("|", " | ")}
-          onCancel={closeEditor}
-          onApply={(chart) => {
-            if (chart && formatChart(chart) === formatChart(progression)) {
-              closeEditor();
-              return;
-            }
-            changeChart(chart);
-          }}
-        />
-      )}
-      {(details.name || details.task) && (
-        <section className={s.assignment} aria-label="Exercise">
-          {details.name && <h2>{details.name}</h2>}
-          {details.task && <p>{details.task}</p>}
-        </section>
-      )}
       <div className={s.workspace}>
-        <div className={s.heading}>
-          <h1>
-            {original ? (
-              <>
-                {barCount} {barCount === 1 ? "bar" : "bars"}{" "}
-                <label className={s.transpose}>
-                  {shift === 0
-                    ? "Transpose"
-                    : `${shift > 0 ? "+" : ""}${shift} st`}
-                  <ChevronDown size={16} />
-                  <select
-                    aria-label="Transpose"
-                    disabled={playing || starting || editing}
-                    value={shift}
-                    onChange={(e) =>
-                      changeChart(original, Number(e.target.value))
-                    }
-                  >
-                    {Array.from({ length: 13 }, (_, i) => i - 6).map((n) => (
-                      <option key={n} value={n}>
-                        {n === 0
-                          ? "As written"
-                          : `${n > 0 ? "+" : ""}${n} semitone${Math.abs(n) === 1 ? "" : "s"}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : (
-              <>
-                ii–V–I in{" "}
-                <label>
-                  {spell(key)}
-                  <ChevronDown />
-                  <select
-                    aria-label="Key"
-                    value={key}
-                    disabled={playing || starting || editing}
-                    onChange={(event) => {
-                      setKey(event.currentTarget.value as StudyKey);
-                      setChoices({});
-                      setIndex(0);
-                    }}
-                  >
-                    {studyKeys.map((k) => (
-                      <option key={k} value={k}>
-                        {spell(k)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
+        <section className={s.heading} aria-label="Progression controls">
+          <h1>{details.name || (original ? "Progression" : studyHeading)}</h1>
+          <div className={s.actions}>
+            {!original && details.name && (
+              <span className={s.studyKey}>{studyHeading}</span>
             )}
-          </h1>
-          <span>
-            Medium swing <i /> 4/4
-          </span>
-        </div>
+            <button
+              type="button"
+              className={s.edit}
+              aria-label="Edit progression"
+              aria-expanded={editing}
+              disabled={starting}
+              onClick={() => {
+                if (editing) return closeEditor();
+                if (playing) {
+                  stop();
+                  setPlaying(false);
+                }
+                setDraft(
+                  formatChart(progression).replaceAll("|", " | ").trim(),
+                );
+                setEditing(true);
+              }}
+            >
+              <Pencil size={15} /> Edit
+            </button>
+            {original && (
+              <label>
+                Transpose{shift !== 0 && ` ${shift > 0 ? "+" : ""}${shift}`}
+                <ChevronDown size={16} />
+                <select
+                  aria-label="Transpose"
+                  disabled={playing || starting || editing}
+                  value={shift}
+                  onChange={(e) =>
+                    changeChart(original, Number(e.target.value))
+                  }
+                >
+                  {Array.from({ length: 13 }, (_, i) => i - 6).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0
+                        ? "As written"
+                        : `${n > 0 ? "+" : ""}${n} semitone${Math.abs(n) === 1 ? "" : "s"}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {details.task && <p className={s.instructions}>{details.task}</p>}
+        </section>
         <nav aria-label="Practice view" className={s.tabs}>
           {views.map((m) => (
             <button
@@ -687,6 +672,22 @@ export function Studio({
           ))}
         </nav>
         <div className={s.score}>
+          {editing && (
+            <ChartEditor
+              initial={draft ?? formatChart(progression).replaceAll("|", " | ")}
+              initialName={details.name}
+              onCancel={closeEditor}
+              onApply={(chart, name) => {
+                setDetails({ ...details, name });
+                const symbols = chart && formatChart(chart);
+                if (symbols === formatChart(progression)) {
+                  closeEditor();
+                  return;
+                }
+                changeChart(symbols === defaultChart ? null : chart);
+              }}
+            />
+          )}
           {pages.length > 1 && (
             <div className={s.pager}>
               <Stepper

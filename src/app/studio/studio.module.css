@@ -86,7 +86,8 @@
 .tempo,
 .brand,
 .heading label,
-.heading span {
+.actions,
+.edit {
   display: flex;
   align-items: center;
 }
@@ -96,6 +97,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .brand {
+  margin-right: auto;
   gap: 12px;
   font: italic 400 36px / 1 var(--serif);
   letter-spacing: -0.06em;
@@ -139,12 +141,28 @@
 }
 .heading {
   grid-area: heading;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 4px 24px;
 }
 .heading h1 {
   font: 400 clamp(36px, 4vw, 58px) / 1.1 var(--serif);
   letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.studyKey {
   white-space: nowrap;
+}
+.studyKey svg {
+  width: 16px;
+  height: 16px;
+}
+.instructions {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .heading label {
   display: inline-flex;
@@ -162,18 +180,27 @@
   width: 100%;
   opacity: 0;
 }
-.heading span {
-  gap: 15px;
-  color: var(--muted);
-  font:
-    italic 18px Georgia,
-    serif;
+.actions {
+  gap: 18px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
 }
-.heading span i {
-  width: 4px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 50%;
+.actions label,
+.edit {
+  min-height: 40px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.edit[aria-expanded="true"],
+.edit:hover,
+.actions label:has(select:enabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.actions label:has(select:disabled),
+.edit:disabled {
+  opacity: 0.5;
 }
 .tabs {
   grid-area: tabs;
@@ -249,18 +276,6 @@
 .header .print:disabled {
   opacity: 0.45;
 }
-.header .edit {
-  margin-left: auto;
-  margin-right: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.28em;
-  color: var(--ink);
-  font-size: 14px;
-}
-.edit svg {
-  margin-right: 4px;
-}
 .demo .view {
   height: clamp(180px, 18vw, 254px);
 }
@@ -268,39 +283,34 @@
   width: clamp(38px, 3.8vw, 52px);
   font-size: clamp(16px, 1.6vw, 21px);
 }
-.header .edit[aria-expanded="true"] {
-  color: var(--accent);
-}
-.heading .transpose {
-  font:
-    600 14px / 1.5 var(--font-geist-sans),
-    sans-serif;
-  letter-spacing: normal;
-  gap: 4px;
-  vertical-align: middle;
-}
 .editor {
-  max-width: 1280px;
-  margin: auto;
-  padding: 22px 0;
-  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
 }
 .editor label {
   display: block;
   font-weight: 650;
   margin-bottom: 10px;
 }
+.editor input {
+  margin-bottom: 16px;
+  font-size: 16px;
+}
+.editor input,
 .editor textarea {
-  font: 500 16px / 1.7 var(--mono);
   color: var(--ink);
   border: 1px solid var(--line);
   background: var(--wash);
   border-radius: 4px;
+}
+.editor textarea {
+  font: 500 16px / 1.7 var(--mono);
   max-height: 220px;
 }
+.editor input::placeholder,
 .editor textarea::placeholder {
   color: light-dark(var(--muted), var(--muted-foreground));
 }
+.editor input:focus-visible,
 .editor textarea:focus-visible {
   outline: 1px solid var(--accent);
   box-shadow: none;
@@ -544,6 +554,7 @@
 .stepper button:hover {
   background: var(--wash);
 }
+.rhythm,
 .fallback {
   font: 12px var(--mono);
   color: var(--muted);
@@ -626,12 +637,10 @@
 .shapes svg g text {
   fill: var(--note-ink);
 }
-@media (max-width: 1020px) {
-  .heading span {
+@media (max-width: 800px) {
+  .rhythm {
     display: none;
   }
-}
-@media (max-width: 800px) {
   .studio {
     --side: 4vw;
   }
@@ -660,6 +669,29 @@
     width: 100%;
   }
 }
+@media (max-width: 740px) {
+  .workspace {
+    grid-template-areas: "heading" "tabs" "score" "transport";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding-top: 20px;
+  }
+  .heading {
+    justify-content: space-between;
+    gap: 4px 8px;
+  }
+  .heading h1 {
+    font-size: clamp(24px, 8vw, 36px);
+  }
+  .actions {
+    gap: 12px;
+    font-size: 13px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 5px;
+  }
+}
 @media (max-width: 610px) {
   .header .print span {
     display: none;
@@ -672,15 +704,6 @@
   .header .theme {
     margin-left: 3px;
     width: 36px;
-  }
-  .header .edit {
-    margin-right: 6px;
-    padding: 8px 4px;
-    gap: 0.28em;
-    font-size: 13px;
-  }
-  .heading:has(.transpose) span {
-    display: none;
   }
   .editor div {
     gap: 4px;
@@ -715,28 +738,6 @@
     height: 19px;
     width: 18px;
     margin-left: 2px;
-  }
-  .workspace {
-    grid-template-areas: "heading" "tabs" "score" "transport";
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    padding-top: 20px;
-  }
-  .heading {
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .heading h1 {
-    font-size: 32px;
-  }
-  .heading span {
-    display: flex;
-    font-size: 14px;
-    gap: 6px;
-  }
-  .tabs {
-    justify-content: space-between;
-    gap: 5px;
   }
   .bars button {
     font-size: 22px;
@@ -836,23 +837,11 @@
   }
 }
 @media (max-width: 425px) {
-  .edit svg {
-    display: none;
-  }
   .header .theme {
     margin-left: 0;
   }
-  .heading .transpose {
-    font-size: 12px;
-  }
   .header button {
     padding-inline: 5px;
-  }
-  .header .edit {
-    margin-right: 2px;
-  }
-  .header .edit {
-    padding-inline: 6px;
   }
   .brand {
     font-size: 21px;
@@ -872,30 +861,9 @@
     font-size: 35px;
   }
 }
-@media (max-width: 365px) {
-  .brand i {
-    display: none;
-  }
-}
-.assignment {
-  max-width: 1280px;
-  margin: 22px auto 0;
-  padding-left: 16px;
-  border-left: 3px solid var(--accent);
-  overflow-wrap: anywhere;
-}
-.assignment h2,
 .share h2 {
   font: 400 30px / 1.15 var(--serif);
   letter-spacing: -0.035em;
-}
-.assignment p {
-  max-width: 76ch;
-  line-height: 1.55;
-  white-space: pre-line;
-}
-.assignment h2 + p {
-  margin-top: 5px;
 }
 .share {
   background: var(--paper);
@@ -971,11 +939,6 @@
   padding-inline: 20px;
   background: var(--accent);
   color: var(--paper);
-}
-@media (max-width: 460px) {
-  .edit span {
-    display: none;
-  }
 }
 
 .view:has(.degree) {

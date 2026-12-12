@@ -2,7 +2,7 @@ import { Note } from "tonal";
 import { parseChordSymbol } from "@/lib/theory/chords";
 import { parseProgression } from "@/lib/theory/progression";
 import type { Chord, Progression } from "@/lib/types";
-import { type StringPair, stringPairs, type Target } from "./study";
+import { makeStudy, type StringPair, stringPairs, type Target } from "./study";
 
 export function formatChart(progression: Progression) {
   const bars = progression.bars.map((b) =>
@@ -13,6 +13,8 @@ export function formatChart(progression: Progression) {
     ? `| ${bars[0]} |`
     : bars.join("|");
 }
+
+export const defaultChart = formatChart(makeStudy("C").progression);
 
 export function readChart(text: string) {
   const clean = text.replaceAll("♭", "b").replaceAll("♯", "#").trim();

@@ -253,6 +253,29 @@ function enterChart(value: string) {
   click("Apply progression");
 }
 
+it("groups editing with key or transpose and shows swing and meter with playback", () => {
+  render(<Studio />);
+  const controls = within(
+    screen.getByRole("region", { name: "Progression controls" }),
+  );
+  expect(controls.getByLabelText("Key")).toBeTruthy();
+  expect(
+    controls.getByRole("button", { name: "Edit progression" }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Medium swing/)).toBeNull();
+  const playback = within(screen.getByRole("region", { name: "Playback" }));
+  expect(playback.getByText("Swing · 4/4")).toBeTruthy();
+  expect(playback.getByRole("button", { name: "Increase tempo" })).toBeTruthy();
+
+  enterChart("Am7 | D7 | Gmaj7");
+  expect(controls.getByRole("heading", { name: "Progression" })).toBeTruthy();
+  expect(
+    controls.getByRole("button", { name: "Edit progression" }),
+  ).toBeTruthy();
+  expect(controls.getByLabelText("Transpose")).toBeTruthy();
+  expect(controls.queryByLabelText("Key")).toBeNull();
+});
+
 it("plays a pasted chart and follows both halves of a bar across views", async () => {
   render(<Studio />);
   enterChart("| Gm7 C7 | Fmaj7 |\n| B♭7 | Am7 D7 | Gm7 | C7 |");
@@ -312,7 +335,7 @@ it("keeps the active chart intact if the draft has an invalid symbol", () => {
 it("keeps a single split bar intact when reopening the editor", () => {
   render(<Studio />);
   enterChart("| Dm7 G7 |");
-  expect(screen.getByText("1 bar", { exact: false })).toBeTruthy();
+  expect(button("Bar 1a, Dm7")).toBeTruthy();
   click("Edit progression");
   click("Apply progression");
   expect(button("Bar 1b, G7")).toBeTruthy();
@@ -482,6 +505,91 @@ it("bookmarks the selected key, view, labels and tempo without adding history en
   expect(start).not.toHaveBeenCalled();
 });
 
+it("names a custom progression in Edit and uses that title in Share and Print", async () => {
+  await openStudio("?edit=1");
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "  Skate U  " },
+  });
+  fireEvent.change(screen.getByLabelText("Chord progression"), {
+    target: { value: "F#m7 | Ebm9" },
+  });
+  click("Apply progression");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Skate U" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Progression" })).toBeNull();
+  expect(new URLSearchParams(location.search).get("name")).toBe("Skate U");
+  click("Share exercise");
+  expect(screen.getByDisplayValue("Skate U")).toBe(
+    screen.getByLabelText("Exercise title"),
+  );
+  fireEvent.change(screen.getByLabelText("Instructions"), {
+    target: { value: "Play the thirds." },
+  });
+  click("Done");
+  const controls = within(
+    screen.getByRole("region", { name: "Progression controls" }),
+  );
+  expect(controls.getByText("Play the thirds.")).toBeTruthy();
+  click("Print chart");
+  expect(screen.getByDisplayValue("Skate U")).toBe(
+    screen.getByLabelText("Title"),
+  );
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Take two" },
+  });
+  click("Close preview");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Take two" }),
+  ).toBeTruthy();
+});
+
+it("cancels or clears a title without losing the transposition or instructions", async () => {
+  await openStudio("?chords=Am7%7CD7&shift=2&name=Study&task=Repeat");
+  click("Edit progression");
+  expect(screen.getByDisplayValue("Study")).toBe(
+    screen.getByLabelText("Title"),
+  );
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Unused" },
+  });
+  click("Cancel");
+  expect(screen.getByRole("heading", { level: 1, name: "Study" })).toBeTruthy();
+  click("Edit progression");
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  " } });
+  click("Apply progression");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Progression" }),
+  ).toBeTruthy();
+  expect(screen.getByText("Repeat")).toBeTruthy();
+  expect(new URLSearchParams(location.search).has("name")).toBe(false);
+  expect(new URLSearchParams(location.search).get("shift")).toBe("2");
+  expect(button("Bar 1, Bm7")).toBeTruthy();
+});
+
+it("distinguishes renaming a custom ii–V–I from resetting to the key picker", async () => {
+  await openStudio("?chords=Dm7%7CG7%7CCmaj7%7CCmaj7");
+  click("Edit progression");
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Turnaround" },
+  });
+  click("Apply progression");
+  expect(screen.getByLabelText("Transpose")).toBeTruthy();
+  click("Edit progression");
+  click("Reset to ii–V–I");
+  click("Apply progression");
+  expect(screen.getByLabelText("Key")).toBeTruthy();
+});
+
+it("keeps the key editable when a ii–V–I has a title", async () => {
+  await openStudio("?name=Warmup&key=Bb");
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Warmup" }),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Key"), { target: { value: "C" } });
+  expect(button("Bar 1, Dm7")).toBeTruthy();
+});
+
 it("copies a transposed split bar and assignment that a student can practice and print", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", {
@@ -516,6 +624,7 @@ it("copies a transposed split bar and assignment that a student can practice and
   history.replaceState(null, "", "/studio");
   await openStudio(url.search);
   expect(document.title).toBe(`${name} · 80 BPM · FretPad`);
+  expect(screen.getByRole("heading", { level: 1, name })).toBeTruthy();
   expect(screen.getByText(task)).toBeTruthy();
   expect(button("Bar 1a, A/C#")).toBeTruthy();
   expect(button("Bar 1b, G#m7")).toBeTruthy();
