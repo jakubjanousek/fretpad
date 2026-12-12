@@ -1,6 +1,5 @@
 "use client";
 
-import { track } from "@vercel/analytics";
 import {
   ChevronDown,
   Minus,
@@ -11,7 +10,14 @@ import {
   Square,
 } from "lucide-react";
 import posthog from "posthog-js";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { PrintChart } from "@/components/progression/PrintChart";
 import { Button } from "@/components/ui/button";
 import { useAudioEngine } from "@/hooks/useAudioEngine";
@@ -38,6 +44,7 @@ import {
 } from "./chart";
 import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
+import { StudioFeedback } from "./StudioFeedback";
 import s from "./studio.module.css";
 import {
   makeStudy,
@@ -47,6 +54,7 @@ import {
   studyKeys,
 } from "./study";
 import { useAudition } from "./useAudition";
+import { usePracticeSession } from "./usePracticeSession";
 import {
   Fretboard,
   GuideLines,
@@ -202,10 +210,14 @@ export function Studio({
     (_, i) => voicingsPerChord[i]?.[choices[i] ?? -1] ?? path[i],
   );
   const audition = useAudition();
-  const firstLoopPending = useRef(false);
-  const playbackStats = { view, bars: barCount };
+  const stats = {
+    view,
+    bars: barCount,
+    tempo,
+    chart: original ? "custom" : "built_in",
+  };
   const defaults = useAppStore.getInitialState();
-  const { isReady, start, stop, fallback } = useAudioEngine({
+  const { isReady, start, stop, fallback, audioContextState } = useAudioEngine({
     progression,
     tempo,
     metronome,
@@ -213,14 +225,19 @@ export function Studio({
     backingTrack: { ...defaults.backingTrack, chordMuted: pianoMuted },
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,
-    onLoop: () => {
-      if (!firstLoopPending.current) return;
-      firstLoopPending.current = false;
-      track("studio_first_loop", playbackStats);
-      posthog.capture("studio_first_loop", playbackStats);
-    },
+    onLoop: () => session.loop(),
     onStop: noop,
   });
+  const session = usePracticeSession(
+    playing && (!audioContextState || audioContextState === "running"),
+  );
+  const [lastLoops, setLastLoops] = useState(0);
+  function stopSession(ask = false) {
+    setLastLoops(session.loops);
+    session.end(ask);
+    stop();
+    setPlaying(false);
+  }
   const upcoming = (index + 1) % chords.length;
   const chord = chords[index];
   const next = chords[upcoming];
@@ -237,6 +254,30 @@ export function Studio({
   const shapeIndex = shape ? options.indexOf(shape) : -1;
   const guide = view === "guide-lines";
   const comp = mode === "Chords";
+  const printLayout = guide ? "chart" : comp ? "voicings" : "neck";
+  const reportPrint = useEffectEvent(() => {
+    posthog.capture("studio_print_requested", {
+      ...stats,
+      layout: sheet.layout ?? printLayout,
+    });
+  });
+  // The preview remounts when opened. Observe the native dialog once here.
+  useEffect(() => {
+    let requested = false;
+    const before = () => {
+      if (!requested) reportPrint();
+      requested = true;
+    };
+    const after = () => {
+      requested = false;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
   const playButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -280,8 +321,7 @@ export function Studio({
 
   async function togglePlay() {
     if (playing) {
-      stop();
-      setPlaying(false);
+      stopSession(true);
       return;
     }
     if (!isReady || starting || editing) return;
@@ -292,13 +332,12 @@ export function Studio({
       setPlaying(true);
     } catch {
       setError(true);
+      posthog.capture("studio_start_failed", stats);
       return;
     } finally {
       setStarting(false);
     }
-    firstLoopPending.current = true;
-    track("studio_play_started", playbackStats);
-    posthog.capture("studio_play_started", playbackStats);
+    session.begin(stats);
   }
 
   function select(index: number) {
@@ -563,6 +602,7 @@ export function Studio({
       <SheetHeader theme={theme} onTheme={setTheme}>
         <ShareExercise
           exercise={exercise}
+          onCopied={() => posthog.capture("studio_share_copied", stats)}
           onSave={setDetails}
           theme={theme}
           disabled={editing || starting}
@@ -575,8 +615,7 @@ export function Studio({
           disabled={editing || starting}
           onClick={() => {
             if (playing) {
-              stop();
-              setPlaying(false);
+              stopSession();
             }
             setPrintOpen(true);
           }}
@@ -599,7 +638,7 @@ export function Studio({
           onName: (name) => setDetails({ ...details, name }),
           tempo,
           theme,
-          layout: guide ? "chart" : comp ? "voicings" : "neck",
+          layout: printLayout,
         }}
       />
       <div className={s.workspace}>
@@ -618,8 +657,7 @@ export function Studio({
               onClick={() => {
                 if (editing) return closeEditor();
                 if (playing) {
-                  stop();
-                  setPlaying(false);
+                  stopSession();
                 }
                 setDraft(
                   formatChart(progression).replaceAll("|", " | ").trim(),
@@ -684,6 +722,12 @@ export function Studio({
                   closeEditor();
                   return;
                 }
+                if (chart && symbols !== defaultChart)
+                  posthog.capture("studio_progression_applied", {
+                    ...stats,
+                    bars: chart.bars.length,
+                    chart: "custom",
+                  });
                 changeChart(symbols === defaultChart ? null : chart);
               }}
             />
@@ -756,6 +800,14 @@ export function Studio({
         </div>
         {transport}
       </div>
+      {!playing && !editing && (
+        <StudioFeedback
+          key={String(session.prompt)}
+          stats={stats}
+          loops={lastLoops}
+          prompt={session.prompt}
+        />
+      )}
     </main>
   );
 }

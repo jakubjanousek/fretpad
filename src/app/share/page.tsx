@@ -116,6 +116,9 @@ export default function SharePage() {
               can read it, so leave out private details. Later changes on your
               device don&apos;t change a link you already sent.
             </p>
+            <Link href="/for-ai" className="text-orange-400">
+              Make a practice link with an AI assistant →
+            </Link>
           </header>
 
           <section className="space-y-4">

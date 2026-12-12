@@ -1,6 +1,7 @@
 "use client";
 
 import { Play, Square } from "lucide-react";
+import posthog from "posthog-js";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { guideLines } from "@/app/studio/chart";
 import type { Theme } from "@/app/studio/SheetHeader";
@@ -60,6 +61,10 @@ export function StringStudy({
     stop();
     if (preview === part) return;
     if (part !== "both") setVoice(part);
+    posthog.capture("exercise_line_play", {
+      exercise: slug,
+      section: part === "both" ? "both" : part === 0 ? "upper" : "lower",
+    });
     setPreview(part);
     const notes = part === "both" ? voices : [voices[part]];
     function tick(index: number) {
@@ -107,7 +112,13 @@ export function StringStudy({
           ? "Open fretboard in Studio"
           : "Practise in Studio"
       }
-      onOpen={stop}
+      onOpen={() => {
+        stop();
+        posthog.capture("exercise_studio_open", {
+          exercise: slug,
+          section: "full",
+        });
+      }}
     >
       <section className={t.score} aria-label="Four-bar guitar exercise">
         <div className={t.row}>

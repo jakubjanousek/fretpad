@@ -22,6 +22,10 @@ vi.mock("next/font/google", () => ({
 }));
 vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 
+const capture = vi.fn();
+vi.mock("posthog-js", () => ({
+  default: { capture: (...args: unknown[]) => capture(...args) },
+}));
 const start = vi.fn();
 const stop = vi.fn();
 const track = vi.fn();
@@ -52,6 +56,10 @@ vi.mock("@/app/studio/useAudition", () => ({ useAudition: () => audition }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
   window.history.replaceState(null, "", "/");
 });
 
@@ -112,6 +120,10 @@ it("prints the full transposed chart and current tempo, and opens a configurable
   });
   click("Increase tempo");
   fireEvent(window, new Event("beforeprint"));
+  expect(capture).toHaveBeenCalledWith(
+    "studio_print_requested",
+    expect.objectContaining({ layout: "chart" }),
+  );
   const paper = within(screen.getByRole("article", { hidden: true }));
   expect(paper.getAllByRole("listitem", { hidden: true })).toHaveLength(5);
   expect(paper.getByText("Gmaj7")).toBeTruthy();
@@ -132,8 +144,17 @@ it("prints the full transposed chart and current tempo, and opens a configurable
   expect(dialog.getAllByRole("figure")).toHaveLength(6);
   fireEvent.click(dialog.getByLabelText("Group repeated chords"));
   expect(dialog.getAllByRole("figure")).toHaveLength(5);
-  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  const print = vi.spyOn(window, "print").mockImplementation(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+  });
   click("Print / Save PDF");
+  expect(
+    capture.mock.calls.filter(([name]) => name === "studio_print_requested"),
+  ).toHaveLength(2);
+  expect(capture).toHaveBeenCalledWith(
+    "studio_print_requested",
+    expect.objectContaining({ layout: "neck" }),
+  );
   expect(print).toHaveBeenCalledOnce();
   print.mockRestore();
   click("Close preview");
@@ -650,6 +671,15 @@ it("copies a transposed split bar and assignment that a student can practice and
   });
   click("Copy link");
   await screen.findByText("Link copied");
+  expect(capture).toHaveBeenCalledWith(
+    "studio_share_copied",
+    expect.any(Object),
+  );
+  expect(capture).toHaveBeenCalledWith(
+    "studio_progression_applied",
+    expect.any(Object),
+  );
+  expect(JSON.stringify(capture.mock.calls)).not.toContain(task);
   const url = new URL(writeText.mock.calls[0]?.[0]);
   expect(url.href).toBe(location.href);
   expect(url.searchParams.has("edit")).toBe(false);
@@ -876,4 +906,140 @@ it("uses the chord root for degrees after paging into a split slash chord bar", 
   click("Next bars");
   expect(within(button("Bar 5a, Dm7/A, F")).getByText("♭3")).toBeTruthy();
   expect(within(button("Bar 5b, G7, F")).getByText("♭7")).toBeTruthy();
+});
+
+// Verbatim AI outputs, prompts and limitations in docs/studio-links.md.
+it.each([
+  [
+    "https://fretpad.com/studio?view=fretboard&chords=Em7,A7,Dmaj7,Dmaj7&tempo=92&task=Play+G+over+Em7+and+A7+then+resolve+to+F%23+over+Dmaj7",
+    "Em7|A7|Dmaj7|Dmaj7",
+    "Fretboard",
+    92,
+  ],
+  [
+    "https://fretpad.com/studio?view=chords&chords=F%23m7+B7,Emaj7&tempo=108",
+    "F#m7 B7|Emaj7",
+    "Chords",
+    108,
+  ],
+  [
+    "https://fretpad.com/studio?view=guide-lines&chords=Bbmaj7,G7,Cm7,F7&tempo=76",
+    "Bbmaj7|G7|Cm7|F7",
+    "Two Voices",
+    76,
+  ],
+  [
+    "https://fretpad.com/studio?view=fretboard&chords=C%2FE,Fmaj7%2311,G7,Cmaj7&tempo=100",
+    "C/E|Fmaj7#11|G7|Cmaj7",
+    "Fretboard",
+    100,
+  ],
+  [
+    "https://fretpad.com/studio?view=chords&chords=%7CDm7+G7%7C&tempo=84",
+    "Dm7 G7",
+    "Chords",
+    84,
+  ],
+] as const)("loads the generated link %s", async (href, bars, view, bpm) => {
+  const url = new URL(href);
+  expect(url.origin + url.pathname).toBe("https://fretpad.com/studio");
+  await openStudio(url.search);
+  expect(screen.queryByLabelText("Chord progression")).toBeNull();
+  expect(
+    backing.bars.map((b) => b.chords.map((c) => c.chord).join(" ")).join("|"),
+  ).toBe(bars);
+  expect(button(view).getAttribute("aria-pressed")).toBe("true");
+  expect(
+    within(screen.getByRole("region", { name: "Playback" })).getByText(
+      String(bpm),
+    ),
+  ).toBeTruthy();
+  if (bpm === 92)
+    expect(screen.getByText(/resolve to F# over Dmaj7/)).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  expect(start).toHaveBeenCalledOnce();
+});
+
+it("requires both a loop and 60 visible seconds per play and prompts only after a deliberate stop", async () => {
+  vi.useFakeTimers();
+  const visibility = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("visible");
+  render(<Studio />);
+  const tick = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const play = async () => {
+    await act(async () => {
+      click("Play");
+    });
+  };
+  const engaged = () =>
+    capture.mock.calls.filter(([name]) => name === "studio_practice_engaged")
+      .length;
+  await play();
+  tick(61000);
+  expect(engaged()).toBe(0);
+  click("Stop");
+  await play();
+  act(() => loop());
+  tick(20000);
+  visibility.mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  tick(60000);
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  tick(39999);
+  expect(engaged()).toBe(0);
+  tick(1);
+  act(() => loop());
+  expect(engaged()).toBe(1);
+  expect(screen.queryByText("Did you play along?")).toBeNull();
+  click("Stop");
+  expect(screen.getByText("Did you play along?")).toBeTruthy();
+  click("Dismiss feedback");
+  await play();
+  tick(60000);
+  act(() => loop());
+  click("Stop");
+  expect(engaged()).toBe(2);
+  expect(screen.queryByText("Did you play along?")).toBeNull();
+  await play();
+  act(() => loop());
+  click("Edit progression");
+  tick(65000);
+  expect(engaged()).toBe(2);
+});
+
+it("keeps feedback private and counts accepted submissions only", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: false })
+    .mockResolvedValueOnce({ ok: true });
+  vi.stubGlobal("fetch", send);
+  render(<Studio />);
+  click("Give feedback");
+  click("Yes");
+  fireEvent.change(screen.getByLabelText("What helped or got in the way?"), {
+    target: { value: "Private feedback" },
+  });
+  click("Send feedback");
+  await screen.findByText("Couldn’t send. Try again.");
+  expect(capture).not.toHaveBeenCalled();
+  click("Send feedback");
+  await screen.findByText("Thanks for the feedback.");
+  expect(send).toHaveBeenCalledWith(
+    "/api/feedback",
+    expect.objectContaining({
+      body: expect.stringContaining("Private feedback"),
+    }),
+  );
+  expect(capture).toHaveBeenCalledWith(
+    "studio_feedback_submitted",
+    expect.objectContaining({ rating: "up" }),
+  );
+  expect(JSON.stringify(capture.mock.calls)).not.toContain("Private feedback");
 });

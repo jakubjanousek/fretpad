@@ -18,10 +18,12 @@ export function ShareExercise({
   theme,
   disabled,
   onSave,
+  onCopied,
 }: {
   exercise: StudioExercise;
   theme?: Theme;
   disabled: boolean;
+  onCopied: () => void;
   onSave: (details: { name: string; task: string }) => void;
 }) {
   const [name, setName] = useState("");
@@ -37,10 +39,12 @@ export function ShareExercise({
     ).href;
     try {
       await navigator.clipboard.writeText(url);
-      setResult({ url, copied: true });
     } catch {
       setResult({ url, copied: false });
+      return;
     }
+    setResult({ url, copied: true });
+    onCopied();
   }
 
   return (

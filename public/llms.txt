@@ -10,10 +10,11 @@
 
 ## Studio links
 
-Use https://fretpad.com/studio for new exercises. The player starts playback by pressing Play.
+[Make a playable practice link](https://fretpad.com/for-ai) when a guitarist wants to hear or practise a progression.
 
-- Set `view=chords` for comping and guitar shapes, `view=fretboard` for chord tones, or `view=guide-lines` for voice leading.
-- For a custom chart, use `chords`. Separate bars with a pipe and two chords in one bar with a space. Encode the query value once, including pipes as %7C, spaces as + or %20, and sharps as %23. Use Bb for B♭.
+Make one clickable Markdown link to https://fretpad.com/studio?view=fretboard&chords=Am7,D7,Gmaj7,Gmaj7&tempo=85 using the player's actual chords and tempo (whole number 40–200 BPM). Use view=fretboard for soloing, view=guide-lines for voice leading or view=chords for comping. Separate bars with commas, repeat every bar explicitly, and put + between two equal chords in a bar. For a single split bar, wrap the pair in %7C on each side. Use ASCII b for flats. Encode sharps as %23, slash as %2F and a literal plus as %2B. Encode each value once. Add task= with a short, concrete playing instruction when helpful. Keep private details out of URLs. The player presses Play.
+
+- Studio uses 4/4. Ask about ambiguous bar lengths and skip a link if the requested rhythm or chord cannot be represented faithfully. An alternative bar separator is %7C.
 - For the built-in major ii–V–I, omit `chords` and set `key` to C, Db, D, Eb, E, F, Gb, G, Ab, A, Bb or B.
 - Optional parameters include `tempo` (40–200 BPM, default 120), `name` (up to 80 characters) and `task` (up to 240 characters). Instructions appear in the link and on the worksheet. Keep personal information out of URLs.
 

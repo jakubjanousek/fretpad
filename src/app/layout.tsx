@@ -1,9 +1,9 @@
-import { Analytics } from "@vercel/analytics/react";
 import { BotIdClient } from "botid/client";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import { InstallPromptBanner } from "@/components/InstallPromptBanner";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { SITE_URL } from "@/lib/config";
 import "./globals.css";
 
@@ -20,6 +20,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  referrer: "strict-origin",
   metadataBase: new URL(SITE_URL),
   title: {
     default: "FretPad — Practice Jazz Improvisation on Guitar",
@@ -86,7 +87,7 @@ export default function RootLayout({
         {children}
         <OfflineIndicator />
         <InstallPromptBanner />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );
