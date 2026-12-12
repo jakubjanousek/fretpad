@@ -37,3 +37,16 @@ it("keeps gentle notes intact and eases into accents without flattening the top 
   expect(pianoStrike(0.36, true).velocity).toBeGreaterThan(lead.velocity);
   expect(pianoStrike(0.36, true).velocity).toBeLessThan(0.32);
 });
+
+import { nightKit } from "@/lib/audio/instruments/sampleDrumInstrument";
+
+it("ships the brush sweep, two snare articulations, pedal and soft kick locally", () => {
+  for (const sound of ["sweep", "snare", "edge", "hihat", "kick"] as const) {
+    const path = nightKit[sound]?.[0]?.url;
+    expect(path).toMatch(/^\/samples\//);
+    expect(readFileSync(`public${path}`).length).toBeGreaterThan(1000);
+  }
+});
+it("keeps the Yamaha on the soft recording even at the crest of a Late Night phrase", () => {
+  expect(pianoStrike(0.35, true, true).bank).toBe(trioSamples.soft);
+});

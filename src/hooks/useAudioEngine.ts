@@ -16,6 +16,7 @@ import {
   scheduleCountIn,
   scheduleProgression,
 } from "@/lib/audio";
+import { nightKit } from "@/lib/audio/instruments/sampleDrumInstrument";
 import { createAcousticPair } from "@/lib/audio/instruments/trio";
 import type {
   BackingTrackConfig,
@@ -163,10 +164,14 @@ export function useAudioEngine({
         return;
       }
       timeout = setTimeout(fallback, 6500);
-      const pair = createAcousticPair();
+      const night = style.ensemble === "lateNight";
+      const pair = createAcousticPair(night);
       let kit: DrumInstrument | undefined;
       try {
-        kit = await createSampleDrumInstrument(-8);
+        kit = await createSampleDrumInstrument(
+          -8,
+          night ? nightKit : undefined,
+        );
         await Tone.loaded();
         if (!pair.loaded()) throw Error("Incomplete sound bank");
         if (cancelled || bassRef.current) return;

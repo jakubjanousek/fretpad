@@ -7,10 +7,24 @@ interface VelocityLayer {
   maxVelocity: number;
 }
 
-type SampleMap = Record<DrumSound, Array<{ url: string; maxVelocity: number }>>;
+type SampleMap = Partial<
+  Record<DrumSound, Array<{ url: string; maxVelocity: number }>>
+>;
+function brush(name: string) {
+  return [{ url: `/samples/drums/night/${name}.mp3`, maxVelocity: 1 }];
+}
+export const nightKit: SampleMap = {
+  sweep: brush("sweep"),
+  kick: brush("kick"),
+  snare: brush("snare"),
+  edge: brush("edge"),
+  hihat: brush("hihat"),
+};
 
 /** Per-sound volume offsets in dB (relative to master), matching synth drum balance */
 const SOUND_VOLUME_OFFSETS: Record<DrumSound, number> = {
+  edge: -6,
+  sweep: 0,
   kick: -8,
   snare: -6,
   hihat: -10,
@@ -95,6 +109,7 @@ export async function createSampleDrumInstrument(
   // Set initial volume
   drumBus.gain.value = Tone.dbToGain(volume);
 
+  let sweepIndex = 0;
   return {
     trigger: (sound: DrumSound, time: number, velocity: number) => {
       const soundLayers = layers[sound];
@@ -107,14 +122,31 @@ export async function createSampleDrumInstrument(
       if (!layer) return;
 
       // Each strike owns a source so the next ride hit never cuts its tail.
-      const source = new Tone.ToneBufferSource({ url: layer.buffer }).connect(
-        drumBus,
-      );
+      const source = new Tone.ToneBufferSource({
+        url: layer.buffer,
+        fadeIn: sound === "sweep" ? 0.09 : 0,
+        fadeOut: sound === "sweep" ? 0.11 : 0,
+      }).connect(drumBus);
       active.add(source);
       source.onended = () => {
         active.delete(source);
         source.dispose();
       };
+      // Crossfade successive strokes at the transport tempo. Move the
+      // start through the recording so the texture never clicks or flams.
+      if (sound === "sweep") {
+        source.start(
+          time,
+          0.12 + (sweepIndex++ % 5) * 0.37,
+          Tone.Time("4n").toSeconds(),
+          velocity * 0.54,
+        );
+        return;
+      }
+      if (sampleKit === nightKit) {
+        source.start(time, 0, undefined, velocity * 0.9);
+        return;
+      }
       // The hard ride recording is about 7 dB louder. Match the two
       // layers at the crossover while retaining a little accent.
       const trim = sound === "ride" && layer.maxVelocity === 1 ? -2 : 0;

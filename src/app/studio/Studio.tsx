@@ -16,7 +16,7 @@ import { PrintChart } from "@/components/progression/PrintChart";
 import { Button } from "@/components/ui/button";
 import { useAudioEngine } from "@/hooks/useAudioEngine";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
-import { jazzSwingStyle } from "@/lib/audio/styles";
+import { lateNightStyle } from "@/lib/audio/styles/lateNight";
 import {
   buildStudioUrl,
   type StudioExercise,
@@ -209,7 +209,7 @@ export function Studio({
     progression,
     tempo,
     metronome,
-    style: jazzSwingStyle,
+    style: lateNightStyle,
     backingTrack: { ...defaults.backingTrack, chordMuted: pianoMuted },
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,

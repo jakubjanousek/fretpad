@@ -291,3 +291,78 @@ it("leaves a light pickup into bar three and space at the end of the phrase", ()
   expect(second[2]?.velocity).toBeLessThan(second[0]?.velocity ?? 0);
   expect(hits.filter((h) => h.beat >= 12)).toHaveLength(2);
 });
+
+import { lateNightStyle } from "@/lib/audio/styles/lateNight";
+
+describe("Late Night trio", () => {
+  function play(chart: string, bpm: number, loopIteration = 0) {
+    toneMock.scheduled.length = 0;
+    const chord = vi.fn(),
+      bass = vi.fn(),
+      drums = vi.fn();
+    const instrument = { volume: { value: 0 }, dispose: vi.fn() };
+    const progression = parseProgression(chart);
+    if (!progression) throw Error(chart);
+    scheduleProgression(
+      progression,
+      lateNightStyle,
+      {
+        chord: { ...instrument, triggerAttackRelease: chord },
+        bass: { ...instrument, triggerAttackRelease: bass },
+        drums: { trigger: drums, setVolume: vi.fn(), dispose: vi.fn() },
+      },
+      vi.fn(),
+      { bpm, loopIteration },
+    );
+    for (const event of toneMock.scheduled)
+      event.callback(parseTimeToBeats(event.time));
+    return {
+      keys: chord.mock.calls,
+      low: bass.mock.calls,
+      kit: drums.mock.calls,
+    };
+  }
+  it.each([
+    66, 88, 120, 190,
+  ])("plays the soft rootless phrase over brushed time at %i bpm", (bpm) => {
+    const { keys, low, kit } = play("Dm7 | G7 | Cmaj7 | A7#5", bpm);
+    expect(
+      keys
+        .filter((k) => k[2] % 4 < 0.1)
+        .map((k) => k[0].map((n: string) => Note.midi(n))),
+    ).toEqual([
+      [53, 60, 64],
+      [53, 59, 64],
+      [52, 59, 62],
+      [55, 61, 65],
+    ]);
+    expect(keys[1]?.[2]).toBeGreaterThan(1.5);
+    expect(keys.every((k) => k[3] < 0.3)).toBe(true);
+    expect(
+      low.slice(0, 3).map((k) => [Note.midi(k[0]), Math.round(k[2])]),
+    ).toEqual([
+      [38, 0],
+      [33, 2],
+      [32, 3],
+    ]);
+    expect(kit.filter((k) => k[0] === "sweep")).toHaveLength(16);
+    expect(kit.some((k) => k[0] === "ride")).toBe(false);
+  });
+  it("leaves space on the next chorus and follows both half-bar roots", () => {
+    const chart = "Dm7 G7 | Cmaj7 | Dm7 | G7";
+    const { keys, low } = play(chart, 88, 1);
+    expect(low.slice(0, 4).map((k) => Math.round(k[2]))).toEqual([0, 1, 2, 3]);
+    expect(Note.midi(low[2]?.[0])).toBe(31);
+    expect(keys.some((k) => k[2] >= 2 && k[2] < 3)).toBe(true);
+    expect(parseTimeToBeats(keys[2]?.[1])).toBeGreaterThan(1.5);
+    expect(keys).not.toEqual(play(chart, 88).keys);
+  });
+  it("alternates the brush answers between consecutive bars", () => {
+    const { kit } = play("Dm7 | G7 | Cmaj7 | A7", 88);
+    const skips = kit.filter((k) => k[1] % 1 > 0.4 && k[1] % 1 < 0.8);
+    expect(skips.slice(0, 2).map((k) => [k[0], Math.floor(k[1])])).toEqual([
+      ["snare", 1],
+      ["edge", 7],
+    ]);
+  });
+});

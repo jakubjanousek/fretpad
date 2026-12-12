@@ -13,9 +13,22 @@ export function walk(
   next: Chord,
   beats: number,
   variation: number,
+  twoFeel = false,
 ) {
   const root = anchor(chord);
   const destination = anchor(next);
+  if (twoFeel && beats === 3) {
+    const fifth = root >= 33 ? root - 5 : root + 7;
+    const support = chord.notes.some((n) => Note.chroma(n) === fifth % 12)
+      ? fifth
+      : root;
+    const approach = destination + (support > destination ? 1 : -1);
+    return [
+      root,
+      support,
+      approach === support ? 2 * destination - approach : approach,
+    ].map((n) => Note.fromMidi(n));
+  }
   const line = [root];
   const tones = new Set(chord.notes.map((n) => Note.chroma(n)));
   // Written four-beat gestures for common jazz changes. The final note
@@ -116,6 +129,7 @@ export function pianoShape(
   chord: Chord,
   previous: number[],
   next: Chord | null = null,
+  compact = false,
 ) {
   const pitches = new Set(chord.notes.map((n) => Note.chroma(n) ?? 0));
   const root = Note.chroma(chord.root) ?? 0;
@@ -146,6 +160,17 @@ export function pianoShape(
         }
       }
     }
+  }
+  // Let the upright carry the root. Keep written alterations and guide tones.
+  if (compact && pitches.size >= 4) {
+    pitches.delete(root);
+    if (chord.guideTones.length === 2)
+      guides = chord.guideTones
+        .map((n) => Note.chroma(n) ?? 0)
+        .filter((pc) => pitches.has(pc));
+    if (pitches.size > 3) pitches.delete((root + 7) % 12);
+    if (pitches.size > 3 && chord.quality === "7")
+      pitches.delete((root + 2) % 12);
   }
   let best: number[] = [];
   let cost = Infinity;

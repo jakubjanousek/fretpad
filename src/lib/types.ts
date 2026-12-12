@@ -106,6 +106,7 @@ export interface PatternEvent {
 }
 
 export interface ChordPatternEvent {
+  upper?: boolean;
   time: string;
   duration: string;
   velocity?: number;
@@ -128,7 +129,14 @@ export interface ChordPattern {
   }>;
 }
 
-export type DrumSound = "kick" | "snare" | "hihat" | "hihatOpen" | "ride";
+export type DrumSound =
+  | "kick"
+  | "snare"
+  | "hihat"
+  | "hihatOpen"
+  | "ride"
+  | "sweep"
+  | "edge";
 
 export interface DrumPatternEvent {
   time: string; // Tone.js time format
@@ -201,6 +209,7 @@ export interface BackingTrackConfig {
 }
 
 export interface StyleDefinition {
+  ensemble?: "lateNight";
   id: StyleId;
   name: string;
   description: string;

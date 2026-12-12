@@ -1,0 +1,1 @@
+Five recordings from [Swirly Brushes](https://audizer.com/free-drum-kits/swirly-brushes/) by Karoryfer Samples, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Stir, Cajon Kick (soft), Snare (soft), Snare Edge (soft) and Pedal Hat (soft) were mixed to mono, filtered, level matched and encoded to MP3 for FretPad.

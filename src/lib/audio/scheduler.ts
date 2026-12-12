@@ -25,6 +25,7 @@ import {
   applyGrooveTemplate,
   getGrooveVelocityMultiplier,
 } from "./grooveTemplates";
+import { nightComping, twoFeel } from "./styles/lateNight";
 import { getBassNote, getVoicing } from "./voicings";
 
 interface SchedulerInstruments {
@@ -426,6 +427,7 @@ function scheduleBassForBar(
       nextChord ?? slot.chord,
       slotEvents.length,
       variationIndex + slot.chordIndex,
+      pattern === twoFeel,
     );
     let walkingLineIndex = 0;
 
@@ -576,8 +578,9 @@ function scheduleChordPattern(
       rawEventBeat,
       grooveTemplate,
     );
-    const notes =
-      event.voicingType === "rootless"
+    const notes = event.upper
+      ? shape.slice(-2).map((m) => Note.fromMidi(m))
+      : event.voicingType === "rootless"
         ? (eventIndex === 1 && chordBeats === 4
             ? pianoAnswer(chord, shape)
             : shape
@@ -792,6 +795,7 @@ export function scheduleProgression(
   const countInOffset = (options?.countInBars ?? 0) * beatsPerBar;
   let currentBeat = countInOffset;
   let previousShape: number[] = [];
+  const night = style.ensemble === "lateNight";
   const vary = options?.compingVariations !== false;
 
   for (let barIndex = 0; barIndex < progression.bars.length; barIndex++) {
@@ -828,19 +832,22 @@ export function scheduleProgression(
       eventIds.push(changeEventId);
 
       // Schedule chord voicings per chord
-      const chordPatternEvents = getChordPatternForSlot(
-        style.patterns.chord,
-        barChord.beats,
-        barIndex,
-        chordIndex,
-        loopIteration,
-        options?.compingVariations !== false,
-      ).events;
+      const chordPatternEvents = night
+        ? nightComping(barChord.beats, barIndex, loopIteration)
+        : getChordPatternForSlot(
+            style.patterns.chord,
+            barChord.beats,
+            barIndex,
+            chordIndex,
+            loopIteration,
+            options?.compingVariations !== false,
+          ).events;
       const nextSymbol = getNextChord(progression, barIndex, chordIndex)?.chord;
       previousShape = pianoShape(
         chord,
         previousShape,
         nextSymbol ? parseChordSymbol(nextSymbol) : null,
+        night,
       );
       const chordEventIds = scheduleChordPattern(
         transport,
@@ -869,7 +876,12 @@ export function scheduleProgression(
     if (parsedBarChords.length > 0) {
       const bassEventIds = scheduleBassForBar(
         transport,
-        style.patterns.bass.events,
+        night &&
+          beatsPerBar === 4 &&
+          parsedBarChords.length === 1 &&
+          (barIndex + loopIteration * 4) % 8 !== 4
+          ? twoFeel
+          : style.patterns.bass.events,
         progression,
         barIndex,
         parsedBarChords,
@@ -894,6 +906,11 @@ export function scheduleProgression(
             options?.compingVariations !== false
               ? style.patterns.drums.variants
               : undefined;
+          if (night && drumVariants?.length)
+            return (
+              drumVariants[(barIndex + loopIteration) % drumVariants.length] ??
+              style.patterns.drums.events
+            );
           return (
             drumVariants?.[
               getPatternVariantIndex(
@@ -907,7 +924,7 @@ export function scheduleProgression(
         })();
         const drumEventIds = scheduleDrumsForBar(
           transport,
-          vary
+          vary && !night
             ? drumPhrase(
                 drumPatternEvents,
                 barIndex,

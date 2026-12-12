@@ -111,6 +111,7 @@ export function createDrumInstrument(volume: number): DrumInstrument {
         case "kick":
           kick.triggerAttackRelease("C1", "8n", safeTime, velocity);
           break;
+        case "edge":
         case "snare":
           snareNoise.triggerAttackRelease("16n", safeTime, velocity * 0.7);
           snareBody.triggerAttackRelease("E3", "16n", safeTime, velocity * 0.5);
