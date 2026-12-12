@@ -1,11 +1,11 @@
 .palette,
 .studio {
   color-scheme: light dark;
-  --paper: light-dark(#f6f5f0, #202422);
+  --paper: light-dark(#eae8de, #202422);
   --ink: light-dark(#303b37, #e0e4dd);
-  --muted: light-dark(#626b66, #afb9b3);
-  --accent: light-dark(#436960, #9dc5b8);
-  --second: light-dark(#706581, #bcb3ce);
+  --muted: light-dark(#505b55, #afb9b3);
+  --accent: light-dark(#34594f, #9dc5b8);
+  --second: light-dark(#605371, #bcb3ce);
   --line: color-mix(in srgb, var(--ink) 19%, transparent);
   --rule: color-mix(in srgb, var(--ink) 39%, transparent);
   --wash: color-mix(in srgb, var(--accent) 8%, var(--paper));
@@ -21,6 +21,8 @@
   --side: clamp(20px, 5vw, 84px);
 }
 .studio {
+  --hover-opacity: 0.95;
+  --guide-opacity: 0.8;
   background-color: var(--paper);
   color: var(--ink);
   min-height: 100svh;
@@ -34,6 +36,14 @@
 .palette[data-theme="dark"],
 .studio[data-theme="dark"] {
   color-scheme: dark;
+  --hover-opacity: 0.88;
+  --guide-opacity: 0.5;
+}
+@media (prefers-color-scheme: dark) {
+  .studio:not([data-theme]) {
+    --hover-opacity: 0.88;
+    --guide-opacity: 0.5;
+  }
 }
 .palette[data-theme="light"],
 .studio[data-theme="light"] {
@@ -59,7 +69,7 @@
 }
 @media (hover: hover) {
   .studio button:not(:disabled):hover {
-    opacity: 0.88;
+    opacity: var(--hover-opacity);
   }
 }
 .header,
@@ -289,6 +299,9 @@
   border-radius: 4px;
   max-height: 220px;
 }
+.editor textarea::placeholder {
+  color: light-dark(var(--muted), var(--muted-foreground));
+}
 .editor textarea:focus-visible {
   outline: 1px solid var(--accent);
   box-shadow: none;
@@ -400,7 +413,7 @@
 }
 .line svg {
   stroke-width: 2;
-  opacity: 0.5;
+  opacity: var(--guide-opacity);
 }
 .line[data-selected="true"] svg {
   stroke-width: 3;
