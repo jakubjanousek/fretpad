@@ -1,0 +1,251 @@
+.lesson {
+  max-width: 1280px;
+  margin: auto;
+}
+.category {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.intro,
+.start,
+.voicing h2,
+.drill a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.intro {
+  justify-content: space-between;
+  padding: clamp(32px, 6vh, 68px) 0;
+  gap: 24px;
+}
+.eyebrow,
+.chart small {
+  color: var(--accent);
+  font: 500 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.lesson h1 {
+  font: 400 clamp(56px, 6vw, 88px) / 1 var(--serif);
+  letter-spacing: -0.055em;
+  margin: 12px 0 16px;
+}
+.lesson em {
+  color: var(--accent);
+}
+.intro p:last-child,
+.drill > p {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.start,
+.drill a {
+  width: fit-content;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.start {
+  background: var(--accent);
+  color: var(--paper);
+  padding: 15px 22px;
+  border-radius: 32px;
+}
+.start:hover {
+  background: var(--ink);
+}
+.music {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(190px, 1fr);
+  border-block: 1px solid var(--rule);
+}
+.chart {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-right: 4px double var(--rule);
+}
+.chart li {
+  position: relative;
+  display: flex;
+  border-left: 1px solid var(--rule);
+  min-height: clamp(92px, 12vh, 130px);
+}
+.chart li:nth-child(n + 5) {
+  border-top: 1px solid var(--rule);
+}
+.chart small {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 1;
+}
+.chart button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  padding-top: 14px;
+  font: 400 clamp(26px, 3vw, 46px) / 1 var(--serif);
+  letter-spacing: -0.045em;
+  transition: background-color 140ms;
+}
+.chart button + button {
+  border-left: 1px dashed var(--line);
+}
+.chart button:hover {
+  background: var(--wash);
+}
+.chart button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 15%, var(--paper));
+  color: var(--accent);
+  box-shadow: inset 0 -3px;
+}
+.chart sup {
+  font-size: 0.55em;
+  top: -0.6em;
+}
+.beats {
+  display: flex;
+  gap: 6px;
+}
+.beats i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.voicing {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: var(--wash);
+}
+.voicing h2,
+.drill h2 {
+  font: 400 clamp(26px, 2.4vw, 38px) / 1.1 var(--serif);
+  letter-spacing: -0.035em;
+}
+.voicing h2 svg {
+  color: var(--accent);
+}
+.diagram {
+  --count: 1;
+  position: relative;
+  width: 90%;
+  height: clamp(160px, 22vh, 240px);
+}
+.diagram button {
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+}
+.diagram button > div {
+  height: 100%;
+  justify-content: center;
+}
+.drill {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr auto;
+  gap: 4vw;
+  align-items: center;
+  padding: clamp(30px, 5vh, 56px) 0;
+}
+.drill h2 {
+  margin-top: 10px;
+}
+.drill a {
+  color: var(--accent);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--accent);
+}
+.drill a:hover {
+  color: var(--ink);
+}
+@media (max-width: 880px) {
+  .drill {
+    grid-template-columns: 1fr 1.5fr;
+    gap: 14px 5vw;
+  }
+  .drill a {
+    grid-column: 2;
+  }
+  .music {
+    grid-template-columns: 1fr;
+  }
+  .voicing {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    border-top: 1px solid var(--rule);
+    padding: 8px 0;
+  }
+  .diagram {
+    width: 126px;
+    height: 126px;
+  }
+  .chart button {
+    font-size: 32px;
+  }
+}
+@media (max-width: 660px) {
+  .intro {
+    align-items: start;
+    flex-direction: column;
+    gap: 18px;
+    padding: 26px 0;
+  }
+  .lesson h1 {
+    font-size: clamp(38px, 11vw, 60px);
+  }
+  .category {
+    display: none;
+  }
+  .drill {
+    grid-template-columns: 1fr;
+  }
+  .drill a {
+    grid-column: auto;
+  }
+  .chart li {
+    min-height: 78px;
+  }
+  .chart small {
+    font-size: 10px;
+    left: 5px;
+    top: 5px;
+  }
+  .chart button {
+    font-size: clamp(21px, 5.7vw, 30px);
+    gap: 9px;
+  }
+  .beats {
+    gap: 4px;
+  }
+  .beats i {
+    width: 3px;
+    height: 3px;
+  }
+  .start {
+    padding: 13px 18px;
+  }
+}
+@media (max-width: 385px) {
+  .chart {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chart li:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+  .chart li {
+    min-height: 66px;
+  }
+}

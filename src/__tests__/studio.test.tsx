@@ -24,14 +24,21 @@ vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 
 const start = vi.fn();
 const stop = vi.fn();
+const track = vi.fn();
+vi.mock("@vercel/analytics", () => ({
+  track: (...args: unknown[]) => track(...args),
+}));
+let loop: () => void;
 let advance: (bar: number, chord: number) => void;
 let backing: Progression;
 vi.mock("@/hooks/useAudioEngine", () => ({
   useAudioEngine: (options: {
     onChordChange: typeof advance;
+    onLoop: typeof loop;
     progression: Progression;
   }) => {
     advance = options.onChordChange;
+    loop = options.onLoop;
     backing = options.progression;
     return { start, stop, isReady: true };
   },
@@ -164,6 +171,36 @@ it("opens voicings directly and drops the layout picker, including on old links"
   ).toBeNull();
   expect(button("Chords").getAttribute("aria-pressed")).toBe("true");
   expect(button("Bar 1, Am7")).toBeTruthy();
+});
+
+it("counts a successful Studio start and only the first loop per play without sending chart content", async () => {
+  render(
+    <Studio
+      initialExercise={{
+        view: "chords",
+        chords: "Cm7|F7|Bb7 G7|Cm7 F7",
+        task: "Private assignment",
+      }}
+    />,
+  );
+  start.mockRejectedValueOnce(new Error("Audio unavailable"));
+  click("Play");
+  await screen.findByRole("alert");
+  expect(track).not.toHaveBeenCalled();
+  for (let i = 0; i < 2; i++) {
+    click("Play");
+    await screen.findByRole("button", { name: "Stop" });
+    act(() => loop());
+    act(() => loop());
+    click("Stop");
+  }
+  const props = { view: "chords", bars: 4 };
+  expect(track.mock.calls).toEqual([
+    ["studio_play_started", props],
+    ["studio_first_loop", props],
+    ["studio_play_started", props],
+    ["studio_first_loop", props],
+  ]);
 });
 
 it("starts the trio alone and only adds the selected melody in Guide Lines when requested", async () => {

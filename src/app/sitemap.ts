@@ -11,6 +11,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
+      url: `${SITE_URL}/exercises/jazz-blues-in-bb`,
+    },
+    {
       url: `${SITE_URL}/share`,
       lastModified,
       changeFrequency: "monthly",

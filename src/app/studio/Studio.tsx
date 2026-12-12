@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import {
   ChevronDown,
   Minus,
@@ -9,6 +10,7 @@ import {
   Printer,
   Square,
 } from "lucide-react";
+import posthog from "posthog-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PrintChart } from "@/components/progression/PrintChart";
 import { Button } from "@/components/ui/button";
@@ -174,6 +176,8 @@ export function Studio({
     (_, i) => voicingsPerChord[i]?.[choices[i] ?? -1] ?? path[i],
   );
   const audition = useAudition();
+  const firstLoopPending = useRef(false);
+  const playbackStats = { view, bars: progression.bars.length };
   const defaults = useAppStore.getInitialState();
   const { isReady, start, stop, fallback } = useAudioEngine({
     progression,
@@ -183,7 +187,12 @@ export function Studio({
     backingTrack: defaults.backingTrack,
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,
-    onLoop: noop,
+    onLoop: () => {
+      if (!firstLoopPending.current) return;
+      firstLoopPending.current = false;
+      track("studio_first_loop", playbackStats);
+      posthog.capture("studio_first_loop", playbackStats);
+    },
     onStop: noop,
   });
   const upcoming = (index + 1) % chords.length;
@@ -239,9 +248,13 @@ export function Studio({
       setPlaying(true);
     } catch {
       setError(true);
+      return;
     } finally {
       setStarting(false);
     }
+    firstLoopPending.current = true;
+    track("studio_play_started", playbackStats);
+    posthog.capture("studio_play_started", playbackStats);
   }
 
   function select(index: number) {

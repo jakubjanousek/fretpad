@@ -142,6 +142,7 @@ export function LandingPage({ initialTheme }: { initialTheme?: Theme }) {
       </main>
       <footer>
         <span>Free to use. No account needed.</span>
+        <Link href="/exercises/jazz-blues-in-bb">Jazz blues in B♭</Link>
         <Link
           href="/practice/outline-chord-changes"
           title="Practice with mic scoring"
