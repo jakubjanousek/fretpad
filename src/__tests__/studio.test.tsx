@@ -68,6 +68,13 @@ it.each([
   expect(within(home).getByRole("img", { name: "FretPad" })).toBeTruthy();
 });
 
+it("keeps the free access note and Swing’s sign-off in the homepage footer", () => {
+  render(<LandingPage />);
+  const footer = within(screen.getByRole("contentinfo"));
+  expect(footer.getByText("Free to use. No account needed.")).toBeTruthy();
+  expect(footer.getByText("Keep swingin’, cat.")).toBeTruthy();
+});
+
 it("opens the studio from the homepage and keeps mic practice accessible", () => {
   render(<LandingPage />);
   const href = (name: string) =>

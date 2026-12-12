@@ -145,6 +145,12 @@
   font-size: 13px;
   font-weight: 400;
 }
+.home footer strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+  font-weight: 650;
+}
 .home footer a {
   text-decoration: underline;
   text-underline-offset: 3px;

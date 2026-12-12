@@ -142,7 +142,10 @@ export function LandingPage({ initialTheme }: { initialTheme?: Theme }) {
         </nav>
       </main>
       <footer>
-        <span>Free to use. No account needed.</span>
+        <span>
+          Free to use. No account needed.
+          <strong>Keep swingin’, cat.</strong>
+        </span>
         <Link href="/exercises/jazz-blues-in-bb">Jazz blues in B♭</Link>
         <Link
           href="/practice/outline-chord-changes"
