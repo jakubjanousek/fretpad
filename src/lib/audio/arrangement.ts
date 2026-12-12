@@ -170,6 +170,15 @@ export function pianoShape(
   return best;
 }
 
+// On the response, let the added 13th fall to the fifth. Leave written
+// extensions, altered chords and three-note minor resolutions intact.
+export function pianoAnswer(chord: Chord, shape: number[]) {
+  if (chord.quality !== "7" || shape.length !== 4) return shape;
+  const root = Note.chroma(chord.root);
+  if (root == null) return shape;
+  return shape.map((m) => (m % 12 === (root + 9) % 12 ? m - 2 : m));
+}
+
 export function drumPhrase(
   events: DrumPatternEvent[],
   bar: number,

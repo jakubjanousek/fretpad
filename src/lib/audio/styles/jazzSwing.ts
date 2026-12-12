@@ -11,7 +11,7 @@ function hit(
 }
 const charleston = [hit("0:0", "0:0:3", 0.24), hit("0:1:2", "0:1:1", 0.295)];
 const split = [hit("0:0", "4n", 0.265)];
-const answer = [hit("0:0:2", "4n", 0.275), hit("0:2", "0:1:1", 0.235)];
+const answer = [hit("0:0:2", "0:1:1", 0.275), hit("0:2", "8n", 0.235)];
 const pickup = hit("0:3", "8n", 0.205);
 
 /**
@@ -111,7 +111,7 @@ export const jazzSwingStyle: StyleDefinition = {
       // Repeat the same pickup into beat three, then vary the answer.
       variants: [
         charleston,
-        answer,
+        [...answer, pickup],
         [...charleston, pickup],
         [hit("0:0", "0:1:1", 0.255), hit("0:2:2", "4n", 0.285)],
       ],

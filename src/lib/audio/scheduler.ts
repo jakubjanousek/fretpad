@@ -20,7 +20,7 @@ import type {
   Progression,
   StyleDefinition,
 } from "@/lib/types";
-import { drumPhrase, pianoShape, walk } from "./arrangement";
+import { drumPhrase, pianoAnswer, pianoShape, walk } from "./arrangement";
 import {
   applyGrooveTemplate,
   getGrooveVelocityMultiplier,
@@ -505,7 +505,7 @@ function scheduleChordPattern(
   chordBeats: number,
   chordInstrument: ChordInstrument,
   chordOctave: number,
-  pianoNotes: string[],
+  shape: number[],
   instrumentOffsetBeats = 0,
   humanizationProfile?: HumanizationProfile,
   scheduleContext?: Pick<HumanizationContext, "barIndex" | "chordIndex">,
@@ -576,11 +576,14 @@ function scheduleChordPattern(
       rawEventBeat,
       grooveTemplate,
     );
+    const notes =
+      event.voicingType === "rootless"
+        ? (eventIndex === 1 && chordBeats === 4
+            ? pianoAnswer(chord, shape)
+            : shape
+          ).map((m) => Note.fromMidi(m))
+        : getVoicing(chord, event.voicingType, chordOctave).notes;
     const eventId = transport.schedule((audioTime) => {
-      const notes =
-        event.voicingType === "rootless"
-          ? pianoNotes
-          : getVoicing(chord, event.voicingType, chordOctave).notes;
       const velocity = clamp(
         ((event.velocity ?? 0.6) + humanization.velocityOffset) *
           velocityMultiplier *
@@ -847,7 +850,7 @@ export function scheduleProgression(
         barChord.beats,
         instruments.chord,
         style.instruments.chord.octave,
-        previousShape.map((m) => Note.fromMidi(m)),
+        previousShape,
         instrumentOffsets?.chord ?? 0,
         humanization?.chord,
         { barIndex, chordIndex },

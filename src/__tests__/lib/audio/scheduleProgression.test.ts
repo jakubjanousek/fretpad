@@ -272,3 +272,22 @@ it("keeps a softer recurring piano figure and answers on all four bars", () => {
     }
   }
 });
+
+it("answers a dominant with a step from the thirteenth to the fifth over steady guide tones", () => {
+  const { hits } = compingAt(120, "Bb7|Eb7|Bb7|Bb7", true);
+  const opening = hits.filter((h) => h.beat < 4);
+  expect(opening.map((h) => h.notes.at(-1))).toEqual([67, 65]);
+  for (const hit of opening) {
+    expect(hit.notes.map((n) => n % 12)).toEqual(
+      expect.arrayContaining([2, 8]),
+    );
+  }
+});
+
+it("leaves a light pickup into bar three and space at the end of the phrase", () => {
+  const { hits } = compingAt(120, undefined, true);
+  const second = hits.filter((h) => h.beat >= 4 && h.beat < 8);
+  expect(second.map((h) => Math.round(h.beat * 3))).toEqual([14, 18, 21]);
+  expect(second[2]?.velocity).toBeLessThan(second[0]?.velocity ?? 0);
+  expect(hits.filter((h) => h.beat >= 12)).toHaveLength(2);
+});
