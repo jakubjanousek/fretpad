@@ -447,10 +447,17 @@
   letter-spacing: -0.025em;
   font-weight: 600;
 }
+.shapeInfo,
 .details p {
   font-size: 16px;
+}
+.details p {
   margin-top: 3px;
   color: var(--muted);
+}
+/* Reserve space for six two-digit frets so the stepper stays put. */
+.shapeInfo {
+  width: 13em;
 }
 .mini {
   margin-left: auto;
@@ -510,6 +517,10 @@
 .tempo {
   gap: 5px;
   font: 600 19px var(--mono);
+}
+.tempo b {
+  width: 3ch;
+  text-align: center;
 }
 .tempo small {
   color: var(--muted);
@@ -607,6 +618,12 @@
 .stepper {
   gap: 4px;
   font-size: 14px;
+}
+.stepper > span {
+  width: 7.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .shapes button {
   min-width: 0;
@@ -770,6 +787,7 @@
     font-size: 44px;
     min-width: 38px;
   }
+  .shapeInfo,
   .details p {
     font-size: 13px;
   }

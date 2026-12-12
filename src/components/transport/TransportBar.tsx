@@ -79,7 +79,7 @@ export function TransportBar({
                   className="flex flex-col items-center leading-none select-none"
                   aria-label={`Tempo: ${tempo} BPM`}
                 >
-                  <span className="text-base font-semibold tabular-nums tracking-tight text-stone-100">
+                  <span className="w-[3ch] text-center text-base font-semibold tabular-nums tracking-tight text-stone-100">
                     {tempo}
                   </span>
                   <span className="text-[9px] uppercase tracking-[0.15em] text-muted-foreground">

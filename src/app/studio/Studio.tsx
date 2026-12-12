@@ -156,6 +156,8 @@ export function Studio({
     [chords, original, study],
   );
   const pages = useMemo(() => chartPages(progression), [progression]);
+  const barCount = progression.bars.length;
+  const pagerWidth = `Bars ${barCount}–${barCount} of ${barCount}`.length;
   const pageNumber = pages.findIndex(
     (p) => p.start <= index && index < p.start + p.labels.length,
   );
@@ -177,7 +179,7 @@ export function Studio({
   );
   const audition = useAudition();
   const firstLoopPending = useRef(false);
-  const playbackStats = { view, bars: progression.bars.length };
+  const playbackStats = { view, bars: barCount };
   const defaults = useAppStore.getInitialState();
   const { isReady, start, stop, fallback } = useAudioEngine({
     progression,
@@ -295,7 +297,7 @@ export function Studio({
     <div className={s.details}>
       {comp ? (
         <>
-          <div>
+          <div className={s.shapeInfo}>
             <strong>
               {spell(chord.symbol)} · {shape?.type}
             </strong>
@@ -510,8 +512,7 @@ export function Studio({
           <h1>
             {original ? (
               <>
-                {progression.bars.length}{" "}
-                {progression.bars.length === 1 ? "bar" : "bars"}{" "}
+                {barCount} {barCount === 1 ? "bar" : "bars"}{" "}
                 <label className={s.transpose}>
                   {shift === 0
                     ? "Transpose"
@@ -594,11 +595,11 @@ export function Studio({
                 }}
                 disabled={playing || starting}
               >
-                <span>
+                <span style={{ width: `${pagerWidth}ch` }}>
                   {page.first === page.last
                     ? `Bar ${page.first}`
                     : `Bars ${page.first}–${page.last}`}{" "}
-                  of {progression.bars.length}
+                  of {barCount}
                 </span>
               </Stepper>
             </div>
