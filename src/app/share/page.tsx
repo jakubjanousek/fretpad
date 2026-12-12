@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Logo } from "@/components/brand/Logo";
 import { SITE_URL } from "@/lib/config";
 import { buildStudioUrl } from "@/lib/studioUrl";
 
@@ -90,11 +91,8 @@ export default function SharePage() {
 
       <main className="relative z-10 mx-auto max-w-3xl px-4 pt-6 pb-24 sm:px-6 lg:px-8">
         <div className="py-2 mb-12">
-          <Link
-            href="/"
-            className="text-sm font-semibold tracking-[0.2em] uppercase text-muted-foreground hover:text-stone-200"
-          >
-            FretPad
+          <Link href="/" className="block w-22 text-stone-200 hover:text-white">
+            <Logo />
           </Link>
         </div>
 

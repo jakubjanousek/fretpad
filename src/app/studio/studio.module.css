@@ -84,7 +84,6 @@
 .transport,
 .stepper,
 .tempo,
-.brand,
 .heading label,
 .actions,
 .edit {
@@ -97,21 +96,9 @@
   border-bottom: 1px solid var(--rule);
 }
 .brand {
+  width: clamp(92px, 16vw, 155px);
   margin-right: auto;
-  gap: 12px;
-  font: italic 400 36px / 1 var(--serif);
-  letter-spacing: -0.06em;
-}
-.brand i {
-  width: 29px;
-  height: 29px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--accent) 0 7px,
-    transparent 7px 10px
-  );
-  transform: skew(-20deg);
-  margin-left: 5px;
+  padding-block: 8px;
 }
 .header button {
   padding: 9px 16px;
@@ -647,14 +634,6 @@
   .header {
     height: 70px;
   }
-  .brand {
-    font-size: 30px;
-  }
-  .brand i {
-    width: 22px;
-    height: 24px;
-    background-size: 8px;
-  }
   .tabs {
     gap: 16px;
   }
@@ -729,15 +708,6 @@
   .header button {
     font-size: 12px;
     padding: 8px;
-  }
-  .brand {
-    font-size: 24px;
-    gap: 7px;
-  }
-  .brand i {
-    height: 19px;
-    width: 18px;
-    margin-left: 2px;
   }
   .bars button {
     font-size: 22px;
@@ -842,9 +812,6 @@
   }
   .header button {
     padding-inline: 5px;
-  }
-  .brand {
-    font-size: 21px;
   }
   .editor div button:first-child {
     flex-basis: 100%;

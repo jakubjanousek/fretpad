@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1210" height="256" viewBox="0 0 1210 256">
+<title>FretPad Swing</title>
+<g fill="#34594f"><g transform="translate(-4 4) rotate(-8 128 128)"><path fill-rule="evenodd" d="M29 24L89 58Q128 47 167 58L227 24L213.79 118H174V133H248V149H174V165H248V181H174V197H227V213H167Q128 253 89 213H29V197H82V181H8V165H82V149H8V133H82V118H38ZM50 106C63 63 102 63 114 106Q82 87 50 106ZM142 106C154 63 193 63 206 106Q174 87 142 106ZM103 142H153L128 167Z"/></g><g transform="translate(280 0)">
+<g transform="translate(8 40) scale(1.76)"><g transform="translate(0 0)"><path fill-rule="evenodd" d="M0 4L61 -2L60 18L25 20L24 45L55 42L57 61L24 63L25 100L2 102Z"/></g>
+<g transform="translate(68 0)"><path fill-rule="evenodd" d="M1 0H27C54 0 69 9 69 31Q69 51 51 60L74 96L49 102L29 65H25L24 100H1ZM25 18V49C38 49 45 43 45 32Q45 17 25 18Z"/></g>
+<g transform="translate(148 0)"><path fill-rule="evenodd" d="M3 -2L62 3L60 21L26 19L25 41L53 40V58L24 60L25 81L62 78L63 98L0 101Z"/></g>
+<g transform="translate(217 0)"><path fill-rule="evenodd" d="M0 1L70 -2L72 18L47 20L51 99L24 101L23 21L1 23Z"/></g>
+<g transform="translate(296 0)"><path fill-rule="evenodd" d="M0 2Q16 -1 30 -1C57 -1 69 10 69 33C69 54 54 68 27 68L29 100L4 101ZM25 17L26 50Q46 50 46 32Q46 16 25 17Z"/></g>
+<g transform="translate(361 0)"><path fill-rule="evenodd" d="M20 2L50 -2L78 99L53 101L49 82H27L24 100L0 101ZM28 64H46L36 20Z"/></g>
+<g transform="translate(446 0)"><path fill-rule="evenodd" d="M4 0H27C57 0 74 17 74 49C74 86 56 100 24 100H0ZM27 18L25 82Q49 82 49 48Q49 17 27 18Z"/></g></g>
+</g></g>
+</svg>

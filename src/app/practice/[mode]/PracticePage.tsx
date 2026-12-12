@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useState } from "react";
+import { Logo } from "@/components/brand/Logo";
 import { FeedbackToast } from "@/components/feedback/FeedbackToast";
 import { Fretboard } from "@/components/fretboard/Fretboard";
 import { PracticeNowPlaying } from "@/components/practice/PracticeNowPlaying";
@@ -111,9 +112,9 @@ export function PracticePage({ modeId }: PracticePageProps) {
           <div className="flex items-center justify-between py-2">
             <Link
               href="/"
-              className="text-sm font-semibold tracking-[0.2em] uppercase text-muted-foreground hover:text-stone-200 transition-colors"
+              className="block w-22 shrink-0 text-stone-200 transition-colors hover:text-white"
             >
-              FretPad
+              <Logo />
             </Link>
             <div className="flex items-center gap-1 sm:gap-3">
               <Button

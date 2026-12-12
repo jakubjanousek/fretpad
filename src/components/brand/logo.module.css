@@ -1,0 +1,8 @@
+.logo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1210 / 256;
+  background-color: currentColor;
+  mask: url("./swing.svg") center / contain no-repeat;
+  forced-color-adjust: none;
+}

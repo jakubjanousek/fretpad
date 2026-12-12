@@ -58,6 +58,16 @@ afterEach(() => {
 const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
 
+it.each([
+  ["homepage", LandingPage],
+  ["Studio", Studio],
+] as const)("links the FretPad logo on %s to the homepage", (_, Page) => {
+  render(<Page />);
+  const home = screen.getByRole("link", { name: "FretPad" });
+  expect(home.getAttribute("href")).toBe("/");
+  expect(within(home).getByRole("img", { name: "FretPad" })).toBeTruthy();
+});
+
 it("opens the studio from the homepage and keeps mic practice accessible", () => {
   render(<LandingPage />);
   const href = (name: string) =>

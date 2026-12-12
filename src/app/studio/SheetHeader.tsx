@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import s from "./studio.module.css";
 
@@ -31,8 +32,7 @@ export function SheetHeader({
   return (
     <header className={s.header}>
       <a href="/" className={s.brand}>
-        <i />
-        FretPad
+        <Logo />
       </a>
       {children}
       <Button

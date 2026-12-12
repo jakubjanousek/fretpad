@@ -73,7 +73,10 @@ export default function RootLayout({
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <BotIdClient protect={protectedRoutes} />
-        <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
+        <link
+          rel="apple-touch-icon"
+          href="/icons/apple-touch-icon-180.png?v=swing"
+        />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Required for theme flash prevention */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
