@@ -20,6 +20,10 @@ pnpm validate   # Run all checks: lint + type-check + tests
 
 **After making changes, run `pnpm validate` to verify nothing is broken.**
 
+## Shipping
+
+For completed FretPad coding tasks, merge the validated changes into `main` and push to `origin/main` automatically unless the user asks otherwise. Preserve unrelated work and let the pre-push checks run.
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router) + TypeScript

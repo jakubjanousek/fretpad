@@ -36,11 +36,7 @@ export function pianoStrike(
   };
 }
 
-export function createAcousticPair(night = false) {
-  const bass = new Tone.Sampler({
-    urls: trioSamples.bass,
-    release: night ? 0.21 : 0.09,
-  });
+export function createPiano(night: boolean) {
   const soft = new Tone.Sampler({
     urls: trioSamples.soft,
     attack: night ? 0.015 : 0,
@@ -52,20 +48,41 @@ export function createAcousticPair(night = false) {
   const piano = new Tone.Volume();
   soft.connect(piano);
   accent?.connect(piano);
-  const warmth = new Tone.Filter(night ? 1550 : 3400, "lowpass");
   const room = new Tone.Reverb({
     decay: 1.15,
     preDelay: 0.014,
     wet: night ? 0.135 : 0.075,
   });
   const pan = new Tone.Panner(-0.15);
-  const bassGain = new Tone.Gain(3.2);
   // Match the quieter piano bank to the upright at the default mixer levels.
   const pianoGain = new Tone.Gain(night ? 31 : 11.8);
-  bass.chain(warmth, bassGain, Tone.Destination);
   const felt = night ? new Tone.Filter(2200, "lowpass") : undefined;
   if (felt) piano.connect(felt);
   (felt ?? piano).chain(pan, room, pianoGain, Tone.Destination);
+  return {
+    soft,
+    accent,
+    volume: piano.volume,
+    dispose() {
+      piano.dispose();
+      soft.dispose();
+      accent?.dispose();
+      felt?.dispose();
+      pan.dispose();
+      room.dispose();
+      pianoGain.dispose();
+    },
+  };
+}
+
+export function createAcousticPair(night = false) {
+  const bass = new Tone.Sampler({
+    urls: trioSamples.bass,
+    release: night ? 0.21 : 0.09,
+  });
+  const warmth = new Tone.Filter(night ? 1550 : 3400, "lowpass");
+  const bassGain = new Tone.Gain(3.2);
+  bass.chain(warmth, bassGain, Tone.Destination);
   const upright: BassInstrument = {
     volume: bass.volume,
     triggerAttackRelease(note, duration, time, velocity) {
@@ -77,6 +94,8 @@ export function createAcousticPair(night = false) {
       bassGain.dispose();
     },
   };
+  const piano = createPiano(night);
+  const { soft, accent } = piano;
   const keys: ChordInstrument = {
     volume: piano.volume,
     triggerAttackRelease(notes, duration, time = Tone.now(), velocity = 0.4) {
@@ -95,15 +114,7 @@ export function createAcousticPair(night = false) {
         );
       });
     },
-    dispose() {
-      piano.dispose();
-      soft.dispose();
-      accent?.dispose();
-      felt?.dispose();
-      pan.dispose();
-      room.dispose();
-      pianoGain.dispose();
-    },
+    dispose: piano.dispose,
   };
   return {
     bass: upright,
