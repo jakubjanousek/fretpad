@@ -3,8 +3,10 @@
 import { Printer, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Interval, Note, Chord as TonalChord } from "tonal";
+import type { Theme } from "@/app/studio/SheetHeader";
+import s from "@/app/studio/studio.module.css";
 import { Button } from "@/components/ui/button";
 import {
   ChordDiagram,
@@ -31,6 +33,8 @@ import "./print.css";
 
 type Layout = "chart" | "voicings" | "neck";
 interface ChartProps {
+  tempo: number;
+  title: string;
   progression: Progression;
   layout: Layout;
   columns: number;
@@ -39,7 +43,7 @@ interface ChartProps {
   group: boolean;
   frets: MaxFrets;
   show: TargetNoteMode;
-  path?: GuitarVoicing[];
+  path?: (GuitarVoicing | undefined)[];
 }
 
 function chordKey(chord: Chord) {
@@ -175,6 +179,8 @@ function rows<T>(items: T[], columns: number) {
 }
 
 function Chart({
+  tempo,
+  title,
   progression,
   layout,
   columns,
@@ -185,7 +191,6 @@ function Chart({
   frets,
   path,
 }: ChartProps) {
-  const tempo = useAppStore((s) => s.tempo);
   const { bars, timeSignature } = progression;
   let index = 0;
   const measures = bars.map((bar, i) => ({
@@ -223,12 +228,12 @@ function Chart({
                 ? "FRETBOARD"
                 : "VOICINGS"}
           </small>
-          <h2>{progression.name || "Untitled progression"}</h2>
+          <h2>{title || "Chord progression"}</h2>
         </div>
         <div>
           {tempo} BPM · {timeSignature.numerator}/{timeSignature.denominator}
           <br />
-          {bars.length} bars
+          {bars.length} {bars.length === 1 ? "bar" : "bars"}
         </div>
       </header>
       {layout === "neck"
@@ -333,36 +338,61 @@ function AutomaticVoicings(props: ChartProps) {
 export interface PrintProps {
   open: boolean;
   onClose: () => void;
-  path?: GuitarVoicing[];
+  path?: (GuitarVoicing | undefined)[];
   initialLabels?: DiagramLabelMode;
+  studio?: {
+    progression: Progression;
+    tempo: number;
+    layout: Layout;
+    theme?: Theme;
+  };
 }
 export function PrintChart({
   open,
   onClose,
   path,
   initialLabels = "notes",
+  studio,
 }: PrintProps) {
-  const progression = useAppStore((s) => s.progression);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const [layout, setLayout] = useState<Layout>(path ? "voicings" : "chart");
-  const [columns, setColumns] = useState(path ? 2 : 4);
+  const progression = useAppStore((s) => studio?.progression ?? s.progression);
+  const tempo = useAppStore((s) => studio?.tempo ?? s.tempo);
+  const [title, setTitle] = useState(progression.name);
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    // The browser snapshots the DOM as soon as beforeprint returns.
+    if (open) return;
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, [open]);
+  const defaultLayout = studio?.layout ?? (path ? "voicings" : "chart");
+  const [layout, setLayout] = useState<Layout>(defaultLayout);
+  const [columns, setColumns] = useState(defaultLayout === "chart" ? 4 : 2);
   const [labels, setLabels] = useState(initialLabels);
   const [notes, setNotes] = useState(false);
   const [group, setGroup] = useState(false);
-  const practiceFrets = useAppStore((s) => s.maxFrets);
+  const practiceFrets = useAppStore((s) => (studio ? 12 : s.maxFrets));
   const target = useAppStore((s) => s.targetNoteMode);
   const scales = useAppStore((s) => s.showScaleTones);
   const [range, setRange] = useState<MaxFrets>();
   const [override, setOverride] = useState<TargetNoteMode>();
   const show =
     override ??
-    (target === "root" || target === "root-and-guides"
-      ? target
-      : scales && (target === "none" || target === "all")
-        ? "all"
-        : "chord-tones");
+    (studio
+      ? "chord-tones"
+      : target === "root" || target === "root-and-guides"
+        ? target
+        : scales && (target === "none" || target === "all")
+          ? "all"
+          : "chord-tones");
   const props = {
+    title: open ? title : progression.name,
+    tempo,
     progression,
     layout,
     columns,
@@ -373,11 +403,17 @@ export function PrintChart({
     frets: range ?? practiceFrets,
     show,
   };
-  if (!mounted) return null;
+  if (!open && !printing) return null;
   if (!open)
     return createPortal(
       <div className="print-only">
-        <Chart {...props} columns={4} layout="chart" notes={false} />
+        <Chart
+          {...props}
+          columns={defaultLayout === "voicings" ? 2 : 4}
+          layout={defaultLayout}
+          labels={initialLabels}
+          notes={false}
+        />
       </div>,
       document.body,
     );
@@ -389,8 +425,12 @@ export function PrintChart({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
-        <Dialog.Content className="print-preview" aria-describedby={undefined}>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content
+          className={`print-preview ${s.palette}`}
+          data-theme={studio ? studio.theme : "dark"}
+          aria-describedby={undefined}
+        >
           <section className="print-options">
             <div className="flex items-center justify-between">
               <Dialog.Title className="font-semibold text-lg">
@@ -407,8 +447,18 @@ export function PrintChart({
               </Dialog.Close>
             </div>
             <label>
+              Title
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Chord progression"
+              />
+            </label>
+            <label>
               Layout
               <select
+                aria-label="Layout"
                 value={layout}
                 onChange={(e) => {
                   const value = e.target.value as Layout;
@@ -418,7 +468,7 @@ export function PrintChart({
               >
                 <option value="chart">Chord chart</option>
                 <option value="voicings">Guitar voicings</option>
-                <option value="neck">Fretboard worksheet</option>
+                <option value="neck">Fretboard</option>
               </select>
             </label>
             {layout !== "neck" && (
@@ -498,16 +548,11 @@ export function PrintChart({
               />{" "}
               Space for notes
             </label>
-            <Button
-              onClick={() => window.print()}
-              className="bg-orange-500 text-black hover:bg-orange-400"
-            >
+            <Button onClick={() => window.print()} className="print-submit">
               <Printer />
               Print / Save PDF
             </Button>
-            <p className="text-xs text-stone-400">
-              Choose A4 or Letter in the print dialog.
-            </p>
+            <p>Choose A4 or Letter in the print dialog.</p>
           </section>
           <div className="paper-scroll">
             {layout === "voicings" && !path ? (

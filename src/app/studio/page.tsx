@@ -1,12 +1,6 @@
-import { DM_Serif_Display } from "next/font/google";
-import { cookies } from "next/headers";
 import { Studio } from "./Studio";
+import { savedTheme, sheetFont } from "./theme";
 
-const type = DM_Serif_Display({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--studio-serif",
-});
 export const metadata = {
   title: "Lead Sheet · Practice studio",
   robots: { index: false },
@@ -15,17 +9,22 @@ export const metadata = {
 export default async function StudioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; chords?: string; shift?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    edit?: string;
+    chords?: string;
+    shift?: string;
+  }>;
 }) {
-  const [{ view, chords, shift }, preferences] = await Promise.all([
+  const [{ view, chords, shift, edit }, theme] = await Promise.all([
     searchParams,
-    cookies(),
+    savedTheme(),
   ]);
-  const theme = preferences.get("fretpad-studio-theme")?.value;
   return (
-    <div className={type.variable}>
+    <div className={sheetFont.variable}>
       <Studio
-        initialTheme={theme === "light" || theme === "dark" ? theme : undefined}
+        initialTheme={theme}
+        initialEdit={edit === "1"}
         initialMode={
           view === "chords"
             ? "Chords"

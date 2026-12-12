@@ -53,8 +53,100 @@ it("opens the studio from the homepage and keeps mic practice accessible", () =>
   const href = (name: string) =>
     screen.getByRole("link", { name }).getAttribute("href");
   expect(href("Start improvising")).toBe("/studio");
-  expect(href("Practice voicings")).toBe("/studio?view=chords");
-  expect(href("Practice with mic")).toBe("/practice/outline-chord-changes");
+  expect(href("Chords")).toBe("/studio?view=chords");
+  expect(href("Fretboard")).toBe("/studio?view=fretboard");
+  expect(href("Edit progression")).toBe("/studio?edit=1");
+  expect(
+    within(screen.getByRole("contentinfo"))
+      .getByRole("link", { name: "Legacy view" })
+      .getAttribute("href"),
+  ).toBe("/practice/outline-chord-changes");
+  click("Bar 2, G7, B");
+  expect(audition).toHaveBeenLastCalledWith([59]);
+  expect(button("Bar 2, G7, B").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("shares the homepage palette and opens the progression editor from its shortcut", async () => {
+  render(<LandingPage initialTheme="dark" />);
+  click("Switch to light mode");
+  expect(document.cookie).toContain("fretpad-theme=light");
+  cleanup();
+  render(await StudioPage({ searchParams: Promise.resolve({ edit: "1" }) }));
+  expect(document.activeElement).toBe(
+    screen.getByLabelText("Chord progression"),
+  );
+});
+
+it("prints the full transposed chart and current tempo, and opens a configurable preview", () => {
+  render(<Studio initialChords="Gm7 C7|Fmaj7|Am7|D7|Gm7" />);
+  fireEvent.change(screen.getByLabelText("Transpose"), {
+    target: { value: "2" },
+  });
+  click("Increase tempo");
+  fireEvent(window, new Event("beforeprint"));
+  const paper = within(screen.getByRole("article", { hidden: true }));
+  expect(paper.getAllByRole("listitem", { hidden: true })).toHaveLength(5);
+  expect(paper.getByText("Gmaj7")).toBeTruthy();
+  expect(paper.getByText(/121 BPM/)).toBeTruthy();
+  fireEvent(window, new Event("afterprint"));
+  click("Print chart");
+  const dialog = within(screen.getByRole("dialog", { name: "Print chart" }));
+  expect((dialog.getByLabelText("Layout") as HTMLSelectElement).value).toBe(
+    "chart",
+  );
+  fireEvent.change(dialog.getByLabelText("Title"), {
+    target: { value: "Autumn practice" },
+  });
+  expect(dialog.getByRole("heading", { name: "Autumn practice" })).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Layout"), {
+    target: { value: "neck" },
+  });
+  expect(dialog.getAllByRole("figure")).toHaveLength(6);
+  fireEvent.click(dialog.getByLabelText("Group repeated chords"));
+  expect(dialog.getAllByRole("figure")).toHaveLength(5);
+  const print = vi.spyOn(window, "print").mockImplementation(() => {});
+  click("Print / Save PDF");
+  expect(print).toHaveBeenCalledOnce();
+  print.mockRestore();
+  click("Close preview");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(button("Bar 1a, Am7")).toBeTruthy();
+});
+
+it("prepares the native print page and the preview for each practice view", () => {
+  render(<Studio initialChords="Dm7|G7" />);
+  click("Fretboard");
+  click("Show degrees");
+  const paper = () => within(screen.getByRole("article", { hidden: true }));
+  fireEvent(window, new Event("beforeprint"));
+  expect(paper().getByLabelText("G7 fretboard")).toBeTruthy();
+  fireEvent(window, new Event("afterprint"));
+  click("Print chart");
+  expect((screen.getByLabelText("Layout") as HTMLSelectElement).value).toBe(
+    "neck",
+  );
+  expect((screen.getByLabelText("Labels") as HTMLSelectElement).value).toBe(
+    "intervals",
+  );
+  expect((screen.getByLabelText("Frets") as HTMLSelectElement).value).toBe(
+    "12",
+  );
+  click("Close preview");
+  click("Chords");
+  const diagrams = () => paper().getAllByRole("img", { hidden: true });
+  fireEvent(window, new Event("beforeprint"));
+  const original = diagrams()[0]?.outerHTML;
+  fireEvent(window, new Event("afterprint"));
+  click("Next voicing");
+  fireEvent(window, new Event("beforeprint"));
+  expect(diagrams()).toHaveLength(2);
+  expect(diagrams()[0]?.outerHTML).not.toBe(original);
+  fireEvent(window, new Event("afterprint"));
+  click("Print chart");
+  expect((screen.getByLabelText("Layout") as HTMLSelectElement).value).toBe(
+    "voicings",
+  );
+  expect(diagrams()).toHaveLength(2);
 });
 
 it("opens voicings directly and drops the layout picker, including on old links", async () => {

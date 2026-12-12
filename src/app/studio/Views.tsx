@@ -80,6 +80,65 @@ export function Fretboard({
   );
 }
 
+function SymbolName({ name }: { name: string }) {
+  if (!name.endsWith("7")) return <>{spell(name)}</>;
+  return (
+    <>
+      {spell(name.slice(0, -1))}
+      <sup>7</sup>
+    </>
+  );
+}
+
+export function Score({
+  chords,
+  labels,
+  bar,
+  columns = true,
+  select,
+  children,
+}: {
+  chords: Chord[];
+  labels: string[];
+  bar: number;
+  columns?: boolean;
+  select: (index: number) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div style={{ "--count": chords.length } as React.CSSProperties}>
+      <div className={s.bars}>
+        {chords.map((c, i) => (
+          <button
+            type="button"
+            key={i}
+            aria-label={`Bar ${labels[i]}, ${c.symbol}`}
+            data-long={c.symbol.length > 5}
+            aria-pressed={i === bar}
+            onClick={() => select(i)}
+          >
+            <small>{labels[i]?.padStart(2, "0")}</small>
+            <span>
+              <SymbolName name={c.symbol} />
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className={s.view}>
+        {columns && (
+          <div aria-hidden="true" className={s.columns}>
+            {chords.map((_, i) => (
+              <i key={i} data-active={bar === i} />
+            ))}
+          </div>
+        )}
+
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function GuideLines({
   lines,
   bar,

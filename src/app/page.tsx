@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { DEFAULT_SHARE_MODE } from "@/lib/modes";
 import { decodeStateFromUrl } from "@/lib/persistence";
+import { savedTheme, sheetFont } from "./studio/theme";
 
 export default async function Page({
   searchParams,
@@ -23,5 +24,9 @@ export default async function Page({
     redirect(`/practice/${DEFAULT_SHARE_MODE}?p=${encodeURIComponent(p)}`);
   }
 
-  return <LandingPage />;
+  return (
+    <div className={sheetFont.variable}>
+      <LandingPage initialTheme={await savedTheme()} />
+    </div>
+  );
 }

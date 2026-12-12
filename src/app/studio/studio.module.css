@@ -1,3 +1,4 @@
+.palette,
 .studio {
   color-scheme: light dark;
   --paper: light-dark(#f6f5f0, #202422);
@@ -17,6 +18,8 @@
     var(--studio-serif), Georgia, "Helvetica Neue", "Segoe UI Symbol", serif;
   --mono: var(--font-geist-mono), monospace;
   --side: clamp(20px, 5vw, 84px);
+}
+.studio {
   background-color: var(--paper);
   color: var(--ink);
   min-height: 100svh;
@@ -27,9 +30,11 @@
     sans-serif;
   padding: 0 var(--side) 28px;
 }
+.palette[data-theme="dark"],
 .studio[data-theme="dark"] {
   color-scheme: dark;
 }
+.palette[data-theme="light"],
 .studio[data-theme="light"] {
   color-scheme: light;
 }
@@ -119,8 +124,8 @@
   grid-template-columns: 1fr auto;
   grid-template-areas: "heading tabs" "score score" "transport transport";
   align-items: center;
-  padding-top: clamp(22px, 5vh, 60px);
-  gap: clamp(18px, 3.8vh, 44px) 25px;
+  padding-top: clamp(14px, 3vh, 32px);
+  gap: clamp(12px, 2.5vh, 24px) 25px;
 }
 .heading {
   grid-area: heading;
@@ -192,10 +197,10 @@
 }
 .bars button {
   container-type: inline-size;
-  font: 400 clamp(32px, 4.4vw, 64px) / 1 var(--serif);
+  font: 400 clamp(24px, 2.4vw, 36px) / 1 var(--serif);
   letter-spacing: -0.045em;
   position: relative;
-  height: clamp(82px, 12vh, 118px);
+  height: clamp(48px, 6.6vh, 62px);
   border-left: 1px solid var(--rule);
 }
 .bars button[aria-pressed="true"] {
@@ -216,16 +221,27 @@
 }
 .bars small {
   position: absolute;
-  top: 10px;
-  left: 12px;
+  font-size: 10px;
+  top: 4px;
+  left: 6px;
 }
 .view {
   height: clamp(265px, 34svh, 410px);
   position: relative;
 }
+.header .print {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.header .print:disabled {
+  opacity: 0.45;
+}
 .header .edit {
   margin-left: auto;
-  margin-right: 20px;
+  margin-right: 0;
   display: flex;
   align-items: center;
   gap: 0.28em;
@@ -234,6 +250,13 @@
 }
 .edit svg {
   margin-right: 4px;
+}
+.demo .view {
+  height: clamp(180px, 18vw, 254px);
+}
+.demo .line button {
+  width: clamp(38px, 3.8vw, 52px);
+  font-size: clamp(16px, 1.6vw, 21px);
 }
 .header .edit[aria-expanded="true"] {
   color: var(--accent);
@@ -346,22 +369,6 @@
 }
 .bars button[data-long="true"] span {
   font-size: min(0.88em, 16cqi);
-}
-.studio .score[data-board="true"] .bars button {
-  height: clamp(48px, 6.6vh, 62px);
-  font-size: clamp(24px, 2.4vw, 36px);
-}
-.studio .score[data-board="true"] .bars small {
-  font-size: 10px;
-  left: 6px;
-  top: 4px;
-}
-.studio .score[data-board="true"] .bars button[aria-pressed="true"] {
-  box-shadow: inset 0 -3px;
-}
-.studio .workspace:has(.score[data-board="true"]) {
-  padding-top: clamp(14px, 3vh, 32px);
-  row-gap: clamp(12px, 2.5vh, 24px);
 }
 .columns,
 .lines,
@@ -647,13 +654,21 @@
     display: none;
   }
   .details {
-    min-height: 98px;
+    min-height: 104px;
   }
   .shapes svg {
     width: 100%;
   }
 }
 @media (max-width: 610px) {
+  .header .print span {
+    display: none;
+  }
+  .header .print {
+    width: 36px;
+    height: 40px;
+    justify-content: center;
+  }
   .header .theme {
     margin-left: 3px;
     width: 36px;
@@ -681,10 +696,6 @@
   .pager {
     margin-bottom: 2px;
     justify-content: center;
-  }
-  .studio .score[data-board="true"] .bars button {
-    height: 48px;
-    font-size: 22px;
   }
   .studio {
     padding-bottom: 18px;
@@ -728,8 +739,8 @@
     gap: 5px;
   }
   .bars button {
-    font-size: clamp(22px, 6.6vw, 35px);
-    height: 67px;
+    font-size: 22px;
+    height: 48px;
     padding-top: 9px;
   }
   .bars small {
@@ -748,7 +759,7 @@
   .details {
     gap: 10px;
     flex-wrap: wrap;
-    min-height: 92px;
+    min-height: 110px;
     padding: 12px 0;
   }
   .details strong {
@@ -861,6 +872,9 @@
   }
 }
 @media (max-width: 365px) {
+  .edit span {
+    display: none;
+  }
   .brand i {
     display: none;
   }

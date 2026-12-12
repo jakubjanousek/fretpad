@@ -3,53 +3,106 @@
 }
 .print-preview {
   position: fixed;
-  inset: 4vh max(3vw, calc((100vw - 1180px) / 2));
+  inset: 4vh max(3vw, calc((100vw - 1170px) / 2));
   z-index: 51;
   display: grid;
-  grid-template-columns: 244px minmax(0, 1fr);
-  background: #292524;
-  border: 1px solid #44403c;
-  border-radius: 18px;
+  grid-template-columns: 284px minmax(0, 1fr);
+  background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  border: 1px solid var(--rule);
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 20px 70px #0005;
+  color: var(--ink);
+  font-family: var(--font-geist-sans), sans-serif;
 }
 .print-options {
-  background: #1c1917;
-  color: #fafaf9;
-  padding: 20px;
+  background: var(--paper);
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: clamp(10px, 2vh, 20px);
   font-size: 14px;
   overflow: auto;
+  border-right: 1px solid var(--line);
 }
-.print-options select {
+.print-options > div {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.print-options h2 {
+  font:
+    bold 26px / 1.15 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.print-options button,
+.print-options select,
+.print-options input[type="checkbox"] {
+  cursor: pointer;
+}
+.print-options label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+}
+.print-options select,
+.print-options input[type="text"] {
   display: block;
   width: 100%;
   margin-top: 5px;
-  border: 1px solid #57534e;
-  border-radius: 8px;
-  background: #292524;
-  color: white;
-  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px;
+  font-size: 14px;
 }
-.print-options input {
-  accent-color: #f97316;
-  vertical-align: middle;
+.print-options :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.print-options label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.print-options input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.print-options .print-submit {
+  color: var(--paper);
+  background: var(--accent);
+  border-radius: 30px;
+  min-height: 44px;
+  margin-top: auto;
+}
+.print-options .print-submit:hover {
+  opacity: 0.9;
+}
+.print-options p {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  margin-top: -5px;
 }
 .paper-scroll {
   overflow: auto;
-  padding: 28px;
+  padding: clamp(14px, 2.5vw, 36px);
 }
 .chart-paper {
   background: white;
-  color: black;
+  color: #141816;
+  color-scheme: light;
   font-family: Helvetica, Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   max-width: 210mm;
-  min-width: 560px;
-  min-height: 100%;
-  padding: 12mm;
+  min-width: 0;
+  aspect-ratio: 210 / 297;
+  padding: min(4vw, 12mm);
   margin: auto;
   line-height: 1.2;
 }
@@ -60,7 +113,7 @@
   gap: 1em;
   padding-bottom: 5mm;
   margin-bottom: 5mm;
-  border-bottom: 2pt solid;
+  border-bottom: 1pt solid;
   break-after: avoid;
 }
 .chart-paper header > div:last-child {
@@ -71,8 +124,9 @@
 }
 .chart-paper h2 {
   font:
-    bold 25pt / 1.1 Georgia,
+    bold clamp(22px, 2.6vw, 34px) / 1.1 Georgia,
     serif;
+  letter-spacing: -0.045em;
   margin-top: 2mm;
   overflow-wrap: anywhere;
 }
@@ -121,6 +175,8 @@
   margin: 1mm 0;
 }
 .symbol svg {
+  display: block;
+  margin-inline: auto;
   width: min(100%, 36mm);
   height: auto;
 }
@@ -160,7 +216,7 @@
   line-height: 1.35;
 }
 .chord-key div {
-  min-width: 6mm;
+  min-width: min(1.7vw, 6mm);
   text-align: center;
   padding: 0 0.6mm;
   white-space: nowrap;
@@ -182,6 +238,26 @@
   padding-bottom: 13mm;
   border-bottom: 1px solid #aaa;
 }
+@media screen and (min-width: 761px) and (max-width: 1050px) {
+  .print-preview {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  .print-options {
+    padding: 18px;
+  }
+  .chart-paper {
+    padding: 2vw;
+  }
+  .neck-row {
+    grid-template-columns: 21% 79%;
+  }
+  .chord-key {
+    font-size: 10px;
+  }
+  .neck-row figcaption {
+    font-size: 17px;
+  }
+}
 @media screen and (max-width: 760px) {
   .print-preview {
     inset: 0;
@@ -192,10 +268,21 @@
   .print-options {
     max-height: 48dvh;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     padding: 12px;
     gap: 10px;
     font-size: 13px;
+  }
+  .print-options > div {
+    padding-bottom: 6px;
+  }
+  .print-options h2 {
+    font-size: 22px;
+  }
+  .print-options select,
+  .print-options input[type="text"] {
+    font-size: 16px;
+    padding: 6px;
   }
   .print-options > div,
   .print-options > button {
@@ -228,7 +315,7 @@
     font-size: 10px;
   }
   .chord-key div {
-    min-width: 15px;
+    min-width: 14px;
     padding: 0 1px;
   }
   .print-options label {
@@ -251,6 +338,12 @@
 @media print {
   @page worksheet {
     margin: 9mm 15mm;
+  }
+  .chart-paper {
+    aspect-ratio: auto;
+  }
+  .chart-paper h2 {
+    font-size: 25pt;
   }
   .chart-paper:has(.neck-row) {
     page: worksheet;

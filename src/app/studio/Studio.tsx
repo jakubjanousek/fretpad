@@ -3,14 +3,14 @@
 import {
   ChevronDown,
   Minus,
-  Moon,
   Pencil,
   Play,
   Plus,
+  Printer,
   Square,
-  Sun,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PrintChart } from "@/components/progression/PrintChart";
 import { Button } from "@/components/ui/button";
 import { useAudioEngine } from "@/hooks/useAudioEngine";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
@@ -20,10 +20,18 @@ import type { Progression } from "@/lib/types";
 import { useAppStore } from "@/state/useAppStore";
 import { ChartEditor } from "./ChartEditor";
 import { chartPages, formatChart, guideLines, readChart } from "./chart";
+import { SheetHeader } from "./SheetHeader";
 import s from "./studio.module.css";
 import { makeStudy, type StudyKey, spell, studyKeys } from "./study";
 import { useAudition } from "./useAudition";
-import { Fretboard, GuideLines, Shapes, Stepper, soundShape } from "./Views";
+import {
+  Fretboard,
+  GuideLines,
+  Score,
+  Shapes,
+  Stepper,
+  soundShape,
+} from "./Views";
 
 const modes = ["Guide Lines", "Fretboard", "Chords"] as const;
 const metronome = {
@@ -34,23 +42,15 @@ const metronome = {
 } as const;
 const noop = () => {};
 
-function SymbolName({ name }: { name: string }) {
-  if (!name.endsWith("7")) return <>{spell(name)}</>;
-  return (
-    <>
-      {spell(name.slice(0, -1))}
-      <sup>7</sup>
-    </>
-  );
-}
-
 export function Studio({
   initialMode = "Guide Lines",
   initialTheme,
+  initialEdit = false,
   initialChords,
   initialShift = 0,
 }: {
   initialMode?: (typeof modes)[number];
+  initialEdit?: boolean;
   initialTheme?: "light" | "dark";
   initialChords?: string;
   initialShift?: number;
@@ -63,21 +63,12 @@ export function Studio({
       ? initialShift
       : 0,
   );
-  const [editing, setEditing] = useState(Boolean(initialChords && !original));
+  const [printOpen, setPrintOpen] = useState(false);
+  const [editing, setEditing] = useState(
+    initialEdit || Boolean(initialChords && !original),
+  );
   const [draft, setDraft] = useState(initialChords ?? "");
   const [theme, setTheme] = useState(initialTheme);
-  const [systemDark, setSystemDark] = useState(false);
-  useEffect(() => {
-    if (theme || !window.matchMedia) return;
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => setSystemDark(preference.matches);
-    update();
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, [theme]);
-  const dark = theme ? theme === "dark" : systemDark;
-  const nextTheme = dark ? "light" : "dark";
-  const themeLabel = `Switch to ${nextTheme} mode`;
   const [mode, setMode] = useState(initialMode);
   const [key, setKey] = useState<StudyKey>("C");
   const [voice, setVoice] = useState<0 | 1>(0);
@@ -152,6 +143,7 @@ export function Studio({
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (
+        printOpen ||
         event.code !== "Space" ||
         event.altKey ||
         event.ctrlKey ||
@@ -167,7 +159,7 @@ export function Studio({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [printOpen]);
 
   useEffect(() => {
     // Re-articulate held notes at each new bar, even across repeated chords.
@@ -207,6 +199,14 @@ export function Studio({
       audition(soundShape(voicing));
     }
   }
+  function closeEditor() {
+    setEditing(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("edit")) {
+      url.searchParams.delete("edit");
+      window.history.replaceState(null, "", url);
+    }
+  }
   function changeChart(chart: Progression | null, delta = 0) {
     setOriginal(chart);
     setShift(delta);
@@ -214,6 +214,7 @@ export function Studio({
     setChoices({});
     setEditing(false);
     const url = new URL(window.location.href);
+    url.searchParams.delete("edit");
     if (chart) url.searchParams.set("chords", formatChart(chart));
     else {
       url.searchParams.delete("chords");
@@ -363,11 +364,7 @@ export function Studio({
   );
   return (
     <main className={s.studio} data-voice={voice} data-theme={theme}>
-      <header className={s.header}>
-        <a href="/" className={s.brand}>
-          <i />
-          FretPad
-        </a>
+      <SheetHeader theme={theme} onTheme={setTheme}>
         <button
           type="button"
           className={s.edit}
@@ -382,39 +379,49 @@ export function Studio({
               }
               setDraft(formatChart(progression).replaceAll("|", " | ").trim());
             }
-            setEditing(!editing);
+            if (editing) closeEditor();
+            else setEditing(true);
           }}
         >
           <Pencil size={15} /> Edit <span>progression</span>
         </button>
-        <Button
+        <button
+          className={s.print}
           type="button"
-          className={s.theme}
-          variant="ghost"
-          size="icon"
-          aria-label={themeLabel}
-          title={themeLabel}
+          title="Print chart"
+          aria-label="Print chart"
+          disabled={editing || starting}
           onClick={() => {
-            setTheme(nextTheme);
-            // Write synchronously so an immediate reload renders the chosen palette before hydration.
-            // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store is asynchronous and unavailable in older browsers.
-            document.cookie = `fretpad-studio-theme=${nextTheme}; Path=/studio; Max-Age=31536000; SameSite=Lax`;
+            if (playing) {
+              stop();
+              setPlaying(false);
+            }
+            setPrintOpen(true);
           }}
         >
-          {dark ? (
-            <Sun className="size-[18px]" />
-          ) : (
-            <Moon className="size-[18px]" />
-          )}
-        </Button>
-      </header>
+          <Printer size={16} /> <span>Print</span>
+        </button>
+      </SheetHeader>
+      <PrintChart
+        key={String(printOpen)}
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        path={shapes}
+        initialLabels={degrees ? "intervals" : "notes"}
+        studio={{
+          progression,
+          tempo,
+          theme,
+          layout: guide ? "chart" : comp ? "voicings" : "neck",
+        }}
+      />
       {editing && (
         <ChartEditor
-          initial={draft}
-          onCancel={() => setEditing(false)}
+          initial={draft || formatChart(progression).replaceAll("|", " | ")}
+          onCancel={closeEditor}
           onApply={(chart) => {
             if (chart && formatChart(chart) === formatChart(progression)) {
-              setEditing(false);
+              closeEditor();
               return;
             }
             changeChart(chart);
@@ -493,11 +500,7 @@ export function Studio({
             </button>
           ))}
         </nav>
-        <div
-          className={s.score}
-          data-board={mode === "Fretboard"}
-          style={{ "--count": visible.length } as React.CSSProperties}
-        >
+        <div className={s.score}>
           {pages.length > 1 && (
             <div className={s.pager}>
               <Stepper
@@ -518,31 +521,13 @@ export function Studio({
               </Stepper>
             </div>
           )}
-          <div className={s.bars}>
-            {visible.map((c, i) => (
-              <button
-                type="button"
-                key={i}
-                aria-label={`Bar ${page.labels[i]}, ${c.symbol}`}
-                data-long={c.symbol.length > 5}
-                aria-pressed={i === withinPage}
-                onClick={() => select(startIndex + i)}
-              >
-                <small>{page.labels[i]?.padStart(2, "0")}</small>
-                <span>
-                  <SymbolName name={c.symbol} />
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className={s.view}>
-            {mode !== "Fretboard" && (
-              <div aria-hidden="true" className={s.columns}>
-                {visible.map((_, i) => (
-                  <i key={i} data-active={withinPage === i} />
-                ))}
-              </div>
-            )}
+          <Score
+            chords={visible}
+            labels={page.labels}
+            bar={withinPage}
+            columns={mode !== "Fretboard"}
+            select={(i) => select(startIndex + i)}
+          >
             {guide ? (
               <GuideLines
                 chords={visible}
@@ -576,7 +561,7 @@ export function Studio({
                 audition={audition}
               />
             )}
-          </div>
+          </Score>
           {details}
         </div>
         {transport}
