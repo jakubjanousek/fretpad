@@ -45,6 +45,7 @@ import {
 } from "./chart";
 import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
+import { SoloTips } from "./SoloTips";
 import { StudioFeedback } from "./StudioFeedback";
 import s from "./studio.module.css";
 import {
@@ -112,6 +113,7 @@ export function Studio({
   );
   const [comping, setComping] = useState(parsePianoRhythm(initial.comping));
   const [pianoMuted, setPianoMuted] = useState(initial.pianoMuted ?? false);
+  const [tips, setTips] = useState(false);
   const [degrees, setDegrees] = useState(initial.degrees ?? false);
   const [tempo, setTempo] = useState(initial.tempo ?? 120);
   const [playing, setPlaying] = useState(false);
@@ -713,6 +715,17 @@ export function Studio({
                 </select>
               </label>
             )}
+            {view === "fretboard" && (
+              <button
+                type="button"
+                className={s.edit}
+                aria-expanded={tips && !editing}
+                disabled={editing}
+                onClick={() => setTips(!tips)}
+              >
+                Solo tips <ChevronDown size={16} />
+              </button>
+            )}
           </div>
           {details.task && <p className={s.instructions}>{details.task}</p>}
         </section>
@@ -755,6 +768,9 @@ export function Studio({
                 changeChart(symbols === defaultChart ? null : chart);
               }}
             />
+          )}
+          {tips && !editing && view === "fretboard" && (
+            <SoloTips chord={chord} next={next} firstFret={firstFret} />
           )}
           {pages.length > 1 && (
             <div className={s.pager}>

@@ -1072,3 +1072,35 @@ it("keeps the selected piano rhythm in the Studio link independently of mute", a
   fireEvent.change(rhythm(), { target: { value: "alternating" } });
   expect(location.search).not.toContain("comping=");
 });
+
+it("shows playable solo tips for each change including the loop back", () => {
+  render(<Studio initialChords="F#m7 Ebm9|F#m7|Ebm9" />);
+  click("Fretboard");
+  click("Solo tips");
+  const tips = () =>
+    screen.getByRole("region", { name: "Solo tips" }).textContent;
+  expect(tips()).toContain("F♯m7 → E♭m9");
+  expect(tips()).toContain("F♯ = G♭");
+  expect(tips()).toContain("C♯ = D♭");
+  expect(tips()).toContain("A → B♭");
+  expect(tips()).toContain("high E string, frets 5 → 6");
+  click("Bar 3, Ebm9");
+  expect(tips()).toContain("E♭m9 → F♯m7");
+  expect(tips()).toContain("B♭ → A");
+  click("Solo tips");
+  expect(screen.queryByRole("region", { name: "Solo tips" })).toBeNull();
+});
+
+it("suggests phrasing over a vamp and updates after editing to unrelated chords", () => {
+  render(<Studio initialChords="Am7|Am7" />);
+  click("Fretboard");
+  click("Solo tips");
+  const tips = () =>
+    screen.getByRole("region", { name: "Solo tips" }).textContent;
+  expect(tips()).toContain("A → C");
+  expect(tips()).toContain("rest");
+  enterChart("C | Db");
+  expect(tips()).toContain("C → D♭");
+  expect(tips()).toContain("E → F");
+  expect(tips()).not.toContain("Hold");
+});
