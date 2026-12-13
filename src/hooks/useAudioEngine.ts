@@ -18,6 +18,7 @@ import {
 } from "@/lib/audio";
 import { nightKit } from "@/lib/audio/instruments/sampleDrumInstrument";
 import { createAcousticPair } from "@/lib/audio/instruments/trio";
+import { beatsToTime } from "@/lib/audio/scheduler";
 import type {
   BackingTrackConfig,
   MetronomeConfig,
@@ -43,8 +44,14 @@ interface UseAudioEngineOptions {
   onStop: () => void;
 }
 
+export interface SoloPlayback {
+  once: boolean;
+  events: { beat: number; audio: (time: number) => void; draw: () => void }[];
+  onEnd: () => void;
+}
+
 interface AudioEngineReturn {
-  start: () => Promise<void>;
+  start: (solo?: SoloPlayback) => Promise<void>;
   stop: () => void;
   resume: () => Promise<void>;
   isReady: boolean;
@@ -340,79 +347,104 @@ export function useAudioEngine({
     backingTrack.drumsMuted,
   ]);
 
-  const start = useCallback(async () => {
-    if (!bassRef.current || !chordRef.current) return;
+  const start = useCallback(
+    async (solo?: SoloPlayback) => {
+      if (!bassRef.current || !chordRef.current) return;
 
-    // Ensure audio context is started (required for browser autoplay policy)
-    await Tone.start();
+      // Ensure audio context is started (required for browser autoplay policy)
+      await Tone.start();
 
-    const transport = Tone.getTransport();
+      const transport = Tone.getTransport();
 
-    // Stop and reset if already playing
-    transport.stop();
-    transport.cancel();
-    transport.position = 0;
-    loopIterationRef.current = 0;
+      // Stop and reset if already playing
+      transport.stop();
+      transport.cancel();
+      transport.position = 0;
+      loopIterationRef.current = 0;
 
-    // Clear previously scheduled events
-    clearScheduledEvents(countInEventIdsRef.current);
-    countInEventIdsRef.current = [];
-    clearScheduledEvents(scheduledEventsRef.current);
-    scheduledEventsRef.current = [];
+      // Clear previously scheduled events
+      clearScheduledEvents(countInEventIdsRef.current);
+      countInEventIdsRef.current = [];
+      clearScheduledEvents(scheduledEventsRef.current);
+      scheduledEventsRef.current = [];
 
-    const beatsPerBar = progression.timeSignature.numerator;
-    const countInBars = metronome.countIn;
+      const beatsPerBar = progression.timeSignature.numerator;
+      const countInBars = metronome.countIn;
 
-    // Schedule count-in if enabled and metronome exists
-    if (countInBars > 0 && metronomeRef.current) {
-      const countInEventIds = scheduleCountIn(
-        transport,
-        countInBars,
-        beatsPerBar,
-        metronomeRef.current,
-        metronome.accentDownbeat,
-      );
-      countInEventIdsRef.current = countInEventIds;
-    }
+      // Schedule count-in if enabled and metronome exists
+      if (countInBars > 0 && metronomeRef.current) {
+        const countInEventIds = scheduleCountIn(
+          transport,
+          countInBars,
+          beatsPerBar,
+          metronomeRef.current,
+          metronome.accentDownbeat,
+        );
+        countInEventIdsRef.current = countInEventIds;
+      }
 
-    const totalBars = rescheduleProgression(0);
-    if (totalBars === null) return;
+      const totalBars = rescheduleProgression(0);
+      if (totalBars === null) return;
 
-    // Set up looping - loop only covers the progression, not count-in
-    transport.loop = true;
-    transport.loopStart = `${countInBars}:0:0`;
-    transport.loopEnd = `${countInBars + totalBars}:0:0`;
+      // Set up looping - loop only covers the progression, not count-in
+      transport.loop = !solo?.once;
+      transport.loopStart = `${countInBars}:0:0`;
+      transport.loopEnd = `${countInBars + totalBars}:0:0`;
 
-    // Trigger first chord immediately (or after count-in delay)
-    if (countInBars === 0) {
-      onChordChange(0, 0);
-    } else {
-      // Schedule first chord change after count-in
-      transport.schedule((time) => {
-        Tone.Draw.schedule(() => {
-          onChordChange(0, 0);
-        }, time);
-      }, `${countInBars}:0:0`);
-    }
+      // Use the backing clock, including tempo changes. These events survive
+      // comping reschedules and are removed by transport.cancel() on stop.
+      if (solo) {
+        for (const event of solo.events) {
+          transport.schedule(
+            (time) => {
+              if (!isPlayingRef.current || loopIterationRef.current % 2 !== 0)
+                return;
+              event.audio(time);
+              Tone.Draw.schedule(event.draw, time);
+            },
+            beatsToTime(countInBars * beatsPerBar + event.beat),
+          );
+        }
+        if (solo.once) {
+          transport.schedule(
+            (time) => Tone.Draw.schedule(solo.onEnd, time),
+            transport.loopEnd,
+          );
+        }
+      }
 
-    // Mark as playing
-    isPlayingRef.current = true;
+      // Trigger first chord immediately (or after count-in delay)
+      if (countInBars === 0) {
+        onChordChange(0, 0);
+      } else {
+        // Schedule first chord change after count-in
+        transport.schedule((time) => {
+          Tone.Draw.schedule(() => {
+            onChordChange(0, 0);
+          }, time);
+        }, `${countInBars}:0:0`);
+      }
 
-    // Request wake lock to prevent screen dimming during practice
-    if ("wakeLock" in navigator) {
-      navigator.wakeLock.request("screen").then(
-        (sentinel) => {
-          wakeLockRef.current = sentinel;
-        },
-        () => {
-          // Fail silently — wake lock not available or denied
-        },
-      );
-    }
+      // Mark as playing
+      isPlayingRef.current = true;
 
-    // Start playback
-    transport.start();
-  }, [progression, onChordChange, metronome, rescheduleProgression]);
+      // Request wake lock to prevent screen dimming during practice
+      if ("wakeLock" in navigator) {
+        navigator.wakeLock.request("screen").then(
+          (sentinel) => {
+            wakeLockRef.current = sentinel;
+          },
+          () => {
+            // Fail silently — wake lock not available or denied
+          },
+        );
+      }
+
+      // Start playback
+      transport.start();
+    },
+    [progression, onChordChange, metronome, rescheduleProgression],
+  );
 
   const resume = useCallback(async () => {
     // Resume the AudioContext after iOS interruption

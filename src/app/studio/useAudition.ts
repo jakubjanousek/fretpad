@@ -9,9 +9,13 @@ function createPreview() {
   let release: ReturnType<typeof setTimeout> | undefined;
 
   return {
-    play(midi: number[]) {
+    play(midi: number[], time?: number, velocity = 1) {
       clearTimeout(release);
-      fallback?.releaseAll();
+      fallback?.releaseAll(time);
+      if (!midi.length) {
+        piano.soft.releaseAll(time);
+        return;
+      }
       const notes = midi.map((n) => Tone.Frequency(n, "midi").toFrequency());
 
       // Keep timed string exercises on the beat even on a slow connection.
@@ -28,18 +32,20 @@ function createPreview() {
           }).toDestination();
           fallback.volume.value = -13;
         }
-        fallback.triggerAttackRelease(notes, 0.65);
+        if (time === undefined) fallback.triggerAttackRelease(notes, 0.65);
+        else fallback.triggerAttack(notes, time, velocity);
         return;
       }
 
-      const now = Tone.now();
+      const now = time ?? Tone.now();
       piano.soft.releaseAll(now);
       const top = Math.max(...notes);
       for (const note of notes) {
         const strike = pianoStrike(0.25, note === top, true);
-        piano.soft.triggerAttack(note, now, strike.velocity);
+        piano.soft.triggerAttack(note, now, strike.velocity * velocity);
       }
-      release = setTimeout(() => piano.soft.releaseAll(), 650);
+      if (time === undefined)
+        release = setTimeout(() => piano.soft.releaseAll(), 650);
     },
     dispose() {
       clearTimeout(release);
@@ -64,11 +70,11 @@ export function useAudition() {
     };
   }, []);
 
-  return useCallback((midi: number[]) => {
+  return useCallback((midi: number[], time?: number, velocity?: number) => {
     preview.current ??= createPreview();
     const voice = preview.current;
     const play = () => {
-      if (preview.current === voice) voice.play(midi);
+      if (preview.current === voice) voice.play(midi, time, velocity);
     };
     if (Tone.getContext().state === "running") play();
     else void Tone.start().then(play);

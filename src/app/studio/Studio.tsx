@@ -20,7 +20,7 @@ import {
 } from "react";
 import { PrintChart } from "@/components/progression/PrintChart";
 import { Button } from "@/components/ui/button";
-import { useAudioEngine } from "@/hooks/useAudioEngine";
+import { type SoloPlayback, useAudioEngine } from "@/hooks/useAudioEngine";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
 import { lateNightStyle } from "@/lib/audio/styles/lateNight";
 import {
@@ -47,7 +47,13 @@ import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
 import { SoloTips } from "./SoloTips";
 import { StudioFeedback } from "./StudioFeedback";
-import { type LickNote, recommendScale } from "./solo";
+import {
+  type Approach,
+  ideaCount,
+  type LickNote,
+  makeSolo,
+  recommendScale,
+} from "./solo";
 import s from "./studio.module.css";
 import {
   makeStudy,
@@ -114,6 +120,11 @@ export function Studio({
   );
   const [comping, setComping] = useState(parsePianoRhythm(initial.comping));
   const [pianoMuted, setPianoMuted] = useState(initial.pianoMuted ?? false);
+  const [approach, choose] = useState<Approach>("Melodic");
+  const [idea, setIdea] = useState(0);
+  const [run, setRun] = useState<"Listen" | "Practice">();
+  const [responding, setResponding] = useState(false);
+  const activeSolo = useRef<SoloPlayback | undefined>(undefined);
   const [tips, setTips] = useState(false);
   const [degrees, setDegrees] = useState(initial.degrees ?? false);
   const [tempo, setTempo] = useState(initial.tempo ?? 120);
@@ -232,7 +243,10 @@ export function Studio({
     backingTrack: { ...defaults.backingTrack, comping, chordMuted: pianoMuted },
     tempoRamp: defaults.tempoRamp,
     onChordChange: onChange,
-    onLoop: () => session.loop(),
+    onLoop: () => {
+      session.loop();
+      if (activeSolo.current) setResponding((turn) => !turn);
+    },
     onStop: noop,
   });
   const session = usePracticeSession(
@@ -240,6 +254,13 @@ export function Studio({
   );
   const [lastLoops, setLastLoops] = useState(0);
   function stopSession(ask = false) {
+    if (activeSolo.current) {
+      activeSolo.current = undefined;
+      audition([]);
+      highlight(undefined);
+      setRun(undefined);
+      setResponding(false);
+    }
     setLastLoops(session.loops);
     session.end(ask);
     stop();
@@ -262,7 +283,7 @@ export function Studio({
   const lastFret = landing
     ? lines[voice].reduce((max, n) => Math.max(max, n.fret), 12)
     : 12;
-  const firstFret = Math.min(target?.fret ?? 0, lastFret - 12);
+  const firstFret = run ? 4 : Math.min(target?.fret ?? 0, lastFret - 12);
 
   const shape = shapes[index];
   const options = voicingsPerChord[index] ?? [];
@@ -334,7 +355,7 @@ export function Studio({
     }
   }, [playing, guide, hearLine, lines, voice, index, audition, both, hearPair]);
 
-  async function togglePlay() {
+  async function togglePlay(mode?: "Listen" | "Practice") {
     if (playing) {
       stopSession(true);
       return;
@@ -343,9 +364,36 @@ export function Studio({
     setStarting(true);
     setError(false);
     try {
-      await start();
+      if (mode) {
+        const solo: SoloPlayback = {
+          once: mode === "Listen",
+          events: makeSolo(progression, approach, idea).flatMap((note) => [
+            {
+              beat: note.beat,
+              audio: (time) => audition([note.midi], time, note.velocity),
+              draw: () => {
+                if (activeSolo.current === solo) highlight(note);
+              },
+            },
+            {
+              beat: note.beat + note.duration,
+              audio: (time) => audition([], time),
+              draw: () => {
+                if (activeSolo.current === solo) highlight(undefined);
+              },
+            },
+          ]),
+          onEnd: () => {
+            if (activeSolo.current === solo) stopSession();
+          },
+        };
+        activeSolo.current = solo;
+        setRun(mode);
+        await start(solo);
+      } else await start();
       setPlaying(true);
     } catch {
+      if (activeSolo.current) stopSession();
       setError(true);
       posthog.capture("studio_start_failed", stats);
       return;
@@ -549,7 +597,7 @@ export function Studio({
       <Button
         ref={playButton}
         className={s.play}
-        onClick={togglePlay}
+        onClick={() => togglePlay()}
         disabled={!isReady || starting || editing}
         aria-label={playing ? "Stop" : "Play"}
       >
@@ -729,8 +777,11 @@ export function Studio({
                 type="button"
                 className={s.edit}
                 aria-expanded={tips && !editing}
-                disabled={editing}
-                onClick={() => setTips(!tips)}
+                disabled={editing || starting}
+                onClick={() => {
+                  if (run) stopSession();
+                  setTips(!tips);
+                }}
               >
                 Solo tips <ChevronDown size={16} />
               </button>
@@ -743,9 +794,11 @@ export function Studio({
             <button
               type="button"
               key={m}
+              disabled={starting && !!run}
               aria-pressed={view === m}
               onClick={() => {
                 if (view !== m) {
+                  if (run) stopSession();
                   setView(m);
                   setSheet({ ...sheet, layout: undefined, columns: undefined });
                 }
@@ -780,11 +833,18 @@ export function Studio({
           )}
           {scale && (
             <SoloTips
-              tempo={tempo}
-              disabled={playing || starting}
+              approach={approach}
+              choose={(a) => {
+                choose(a);
+                setIdea(0);
+              }}
+              idea={idea}
+              another={() => setIdea((idea + 1) % ideaCount)}
+              run={run}
+              responding={responding}
+              toggle={togglePlay}
+              disabled={!isReady || starting || (playing && !run)}
               scale={scale}
-              audition={audition}
-              highlight={highlight}
               chord={chord}
               next={next}
               firstFret={firstFret}
@@ -851,7 +911,7 @@ export function Studio({
                 degrees={degrees}
                 chord={chord}
                 firstFret={firstFret}
-                target={landing ? target : undefined}
+                target={landing && !run ? target : undefined}
                 audition={audition}
               />
             )}

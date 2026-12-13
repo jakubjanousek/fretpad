@@ -1105,73 +1105,48 @@ it("suggests phrasing over a vamp and updates after editing to unrelated chords"
   expect(tips()).not.toContain("Hold");
 });
 
-it("recommends a scale and plays both licks on matching frets through the change", () => {
-  vi.useFakeTimers();
-  render(<Studio initialChords="F#m7|Ebm9" />);
+it("listens to a whole chart with piano and follows the highlighted frets", async () => {
+  render(<Studio initialChords="F#m7|Ebm9|F#m7|Ebm9" />);
   click("Fretboard");
   click("Solo tips");
-  const tips = screen.getByRole("region", { name: "Solo tips" });
-  expect(tips.textContent).toContain("F♯ Dorian");
-  expect(tips.textContent).toContain("F♯ G♯ A B C♯ D♯ E");
+  expect(screen.getByText("F♯ Dorian")).toBeTruthy();
   expect(button("High E string, fret 4, G#")).toBeTruthy();
-  const hear = () => {
-    audition.mockClear();
-    click("Play lick");
-    for (let i = 0; i < 5; i++) {
-      if (i) act(() => vi.advanceTimersToNextTimer());
-      const sounding = screen.getByRole("button", { name: /, sounding$/ });
-      const label = sounding.getAttribute("aria-label") ?? "";
-      const [string, fret] = label.split(", ");
-      const open = ["High E", "B", "G", "D", "A", "Low E"].findIndex(
-        (n) => string === `${n} string`,
-      );
-      expect(audition).toHaveBeenNthCalledWith(i + 1, [
-        ([64, 59, 55, 50, 45, 40][open] ?? 0) +
-          Number(fret?.split(" ")[1] ?? 0),
-      ]);
-    }
-    expect(
-      screen.getByRole("button", { name: /, Bb, sounding$/ }),
-    ).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1500));
-    expect(screen.queryByRole("button", { name: /, sounding$/ })).toBeNull();
-    return audition.mock.calls.map((call) => call[0]);
-  };
-  const first = hear();
-  expect(hear()).toEqual(first);
-  click("Arpeggio");
-  expect(hear()).not.toEqual(first);
-  click("Bar 2, Ebm9");
-  expect(tips.textContent).toContain("E♭ Dorian");
+  click("Melodic");
+  click("Listen");
+  await screen.findByRole("button", { name: "Stop" });
+  const run = start.mock.lastCall?.[0];
+  expect(run.once).toBe(true);
+  expect(run.events).toHaveLength(34);
+  act(() => {
+    run.events[0].audio(2);
+    run.events[0].draw();
+  });
+  expect(audition).toHaveBeenCalledWith([69], 2, expect.any(Number));
+  expect(screen.getByRole("button", { name: /, A, sounding$/ })).toBeTruthy();
+  act(() => run.events[1].draw());
+  expect(screen.queryByRole("button", { name: /, sounding$/ })).toBeNull();
+  act(() => run.onEnd());
+  expect(stop).toHaveBeenCalled();
+  expect(button("Listen")).toBeTruthy();
 });
 
-it("stops a lick preview when dismissed or changing chords", () => {
-  vi.useFakeTimers();
+it("cycles ideas and alternates the piano and response until tips close", async () => {
   render(<Studio />);
   click("Fretboard");
   click("Solo tips");
-  for (const action of ["Stop lick", "Bar 2, G7", "Solo tips"]) {
-    click("Play lick");
-    click(action);
-    audition.mockClear();
-    act(() => vi.advanceTimersByTime(5000));
-    expect(audition).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: /, sounding$/ })).toBeNull();
-  }
-});
-
-it("keeps a B minor scale run in one register and lets me isolate the landing", () => {
-  vi.useFakeTimers();
-  render(<Studio initialChords="Bm7|Cm7" />);
-  click("Fretboard");
+  click("Groovy");
+  click("Another idea");
+  expect(screen.getByText(/Idea 2/)).toBeTruthy();
+  click("Practice");
+  await screen.findByRole("button", { name: "Stop" });
+  const run = start.mock.lastCall?.[0];
+  expect(run.once).toBe(false);
+  act(() => loop());
+  expect(screen.getByText("Your turn")).toBeTruthy();
+  act(() => loop());
+  expect(screen.getByText("Piano’s turn")).toBeTruthy();
   click("Solo tips");
-  const tips = within(screen.getByRole("region", { name: "Solo tips" }));
-  const pitches = tips
-    .getAllByRole("button", { name: /^Note / })
-    .map((note) => {
-      fireEvent.click(note);
-      return audition.mock.lastCall?.[0][0];
-    });
-  expect(screen.getByRole("button", { name: /, Eb, sounding$/ })).toBeTruthy();
-  expect(pitches.slice(1).map((p, i) => p - pitches[i])).toEqual([2, 3, -2, 1]);
+  expect(stop).toHaveBeenCalledOnce();
+  act(() => run.events[0].draw());
+  expect(screen.queryByRole("button", { name: /, sounding$/ })).toBeNull();
 });
