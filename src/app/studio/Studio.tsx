@@ -47,6 +47,7 @@ import { ShareExercise } from "./ShareExercise";
 import { SheetHeader } from "./SheetHeader";
 import { SoloTips } from "./SoloTips";
 import { StudioFeedback } from "./StudioFeedback";
+import { type LickNote, recommendScale } from "./solo";
 import s from "./studio.module.css";
 import {
   makeStudy,
@@ -247,6 +248,14 @@ export function Studio({
   const upcoming = (index + 1) % chords.length;
   const chord = chords[index];
   const next = chords[upcoming];
+  const [sounding, highlight] = useState<LickNote>();
+  const scale = useMemo(
+    () =>
+      tips && !editing && view === "fretboard" && chord
+        ? recommendScale(chord, chords)
+        : undefined,
+    [tips, editing, view, chord, chords],
+  );
   const target = lines[voice][index];
   const following = lines[voice][upcoming];
   // Keep the same 13-fret window for the whole line whenever possible.
@@ -769,8 +778,17 @@ export function Studio({
               }}
             />
           )}
-          {tips && !editing && view === "fretboard" && (
-            <SoloTips chord={chord} next={next} firstFret={firstFret} />
+          {scale && (
+            <SoloTips
+              tempo={tempo}
+              disabled={playing || starting}
+              scale={scale}
+              audition={audition}
+              highlight={highlight}
+              chord={chord}
+              next={next}
+              firstFret={firstFret}
+            />
           )}
           {pages.length > 1 && (
             <div className={s.pager}>
@@ -828,6 +846,8 @@ export function Studio({
               />
             ) : (
               <Fretboard
+                scale={scale?.notes}
+                sounding={sounding}
                 degrees={degrees}
                 chord={chord}
                 firstFret={firstFret}

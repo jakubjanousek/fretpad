@@ -1044,8 +1044,9 @@
 .soloTips {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
   padding: 12px 16px;
   background: var(--wash);
   border-inline-start: 3px solid var(--accent);
@@ -1058,4 +1059,58 @@
 }
 .soloTips p + p {
   color: var(--muted);
+}
+
+.soloTips > div:nth-child(2) {
+  flex: 1 1 340px;
+}
+.choices,
+.phrase {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.choices button {
+  font-size: 14px;
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.choices button[aria-pressed="true"] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 700;
+}
+.phrase button {
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 10vw, 44px);
+  height: 46px;
+  font-weight: 700;
+  border-radius: 4px;
+}
+.phrase small {
+  font: 12px var(--mono);
+}
+.lick .phrase button:first-child {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+.phrase button:last-child {
+  border-left: 1px solid var(--rule);
+}
+.phrase button:hover:enabled,
+.phrase button[aria-current="true"],
+.wire button[data-sounding="true"] {
+  color: var(--paper);
+  background: var(--ink);
+}
+.wire button[data-sounding="true"] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+  z-index: 1;
+}
+.phrase button:disabled {
+  opacity: 0.55;
 }

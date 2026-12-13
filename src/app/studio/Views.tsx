@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/button";
 import { ChordDiagram } from "@/components/voicing/ChordDiagram";
 import { getFretNotesForChord } from "@/lib/fretboard";
 import { getIntervalName } from "@/lib/theory/chords";
-import { type Chord, type GuitarVoicing, STANDARD_TUNING } from "@/lib/types";
+import {
+  type Chord,
+  type GuitarVoicing,
+  type NoteName,
+  STANDARD_TUNING,
+} from "@/lib/types";
+import { type LickNote, strings, tuningMidi } from "./solo";
 import s from "./studio.module.css";
 import { spell, type Target } from "./study";
-
-const tuningMidi = [64, 59, 55, 50, 45, 40] as const;
-const strings = ["High E", "B", "G", "D", "A", "Low E"];
 
 const studioPalette = {
   root: "var(--color-orange-500)",
@@ -18,6 +21,8 @@ const studioPalette = {
   chordTone: "var(--color-emerald-500)",
 };
 export function Fretboard({
+  scale,
+  sounding,
   chord,
   target,
   firstFret = 0,
@@ -25,6 +30,8 @@ export function Fretboard({
   degrees,
 }: {
   chord: Chord;
+  scale?: NoteName[];
+  sounding?: LickNote;
   target?: Target;
   firstFret?: number;
   audition: (midi: number[]) => void;
@@ -43,9 +50,13 @@ export function Fretboard({
           <small>{name}</small>
           {frets.map((fret) => {
             const n = notes.find((n) => n.string === i + 1 && n.fret === fret);
-            const pitch =
-              n &&
-              chord.notes.find((p) => Note.chroma(p) === Note.chroma(n.note));
+            const midi = (tuningMidi[i] ?? 0) + fret;
+            const soundingHere =
+              sounding?.string === i && sounding.fret === fret;
+            const pitch = soundingHere
+              ? sounding.note
+              : (chord.notes.find((p) => Note.chroma(p) === midi % 12) ??
+                scale?.find((p) => Note.chroma(p) === midi % 12));
             const active =
               !!target &&
               i < 4 &&
@@ -61,21 +72,28 @@ export function Fretboard({
                   (fret === 12 && (i === 1 || i === 3))
                 }
               >
-                {n && pitch && (
+                {pitch && (
                   <button
                     type="button"
                     className={
-                      n.isRoot
-                        ? "bg-orange-500"
-                        : n.isGuideTone
-                          ? "bg-blue-500"
-                          : "bg-emerald-500"
+                      !n
+                        ? "bg-slate-400"
+                        : n.isRoot
+                          ? "bg-orange-500"
+                          : n.isGuideTone
+                            ? "bg-blue-500"
+                            : "bg-emerald-500"
                     }
-                    data-target={active}
-                    aria-label={`${strings[i]} string, ${fret ? `fret ${fret}` : "open"}, ${pitch}${active ? ", target" : ""}`}
-                    onClick={() => audition([(tuningMidi[i] ?? 0) + fret])}
+                    data-target={active && !sounding}
+                    data-sounding={soundingHere}
+                    aria-label={`${strings[i]} string, ${fret ? `fret ${fret}` : "open"}, ${pitch}${soundingHere ? ", sounding" : active ? ", target" : ""}`}
+                    onClick={() => audition([midi])}
                   >
-                    {spell(degrees ? n.interval : pitch)}
+                    {spell(
+                      degrees
+                        ? (n?.interval ?? getIntervalName(chord.root, pitch))
+                        : pitch,
+                    )}
                   </button>
                 )}
               </span>
