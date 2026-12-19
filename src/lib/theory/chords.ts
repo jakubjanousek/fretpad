@@ -130,7 +130,11 @@ export function parseChordSymbol(symbol: ChordSymbol): Chord | null {
   }
 
   // Parse the upper structure chord (without the slash)
-  const parsed = TonalChord.get(upperSymbol);
+  // Tonal knows minor sixths but lacks the added flat ninth.
+  const minorSixFlatNine = /^[A-Ga-g][#b]?m6b9$/.test(upperSymbol);
+  const parsed = TonalChord.get(
+    minorSixFlatNine ? upperSymbol.slice(0, -2) : upperSymbol,
+  );
 
   // Check if parsing was successful
   if (!parsed.tonic || parsed.notes.length === 0) {
@@ -140,10 +144,14 @@ export function parseChordSymbol(symbol: ChordSymbol): Chord | null {
   const root = normalizeNoteName(parsed.tonic);
   const quality = mapChordType(parsed.type);
   const notes = parsed.notes.map(normalizeNoteName);
+  if (minorSixFlatNine)
+    notes.push(normalizeNoteName(Note.transpose(root, "9m")));
   const guideTones = getGuideTones(parsed.notes, parsed.intervals, quality);
 
   // Get suggested scales based on chord quality
-  const scaleNames = SCALE_SUGGESTIONS[quality] || ["Major"];
+  const scaleNames = minorSixFlatNine
+    ? ["Dorian b2"]
+    : SCALE_SUGGESTIONS[quality];
   const suggestedScales = scaleNames.map(
     (scaleName: string) => `${root} ${scaleName}`,
   );
