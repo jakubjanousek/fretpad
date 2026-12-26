@@ -1307,7 +1307,7 @@ it("does not ask again after a manual vote, even when the comment is skipped", a
   expect(button("Give feedback")).toBeTruthy();
 });
 
-it("counts a prompt only when visible and brings manual feedback into view", async () => {
+function mockPromptVisibility() {
   let visible = (_entries: { intersectionRatio: number }[]) => {};
   vi.stubGlobal(
     "IntersectionObserver",
@@ -1319,6 +1319,11 @@ it("counts a prompt only when visible and brings manual feedback into view", asy
       disconnect() {}
     },
   );
+  return (intersectionRatio: number) => visible([{ intersectionRatio }]);
+}
+
+it("counts a prompt only when visible and brings manual feedback into view", async () => {
+  const visible = mockPromptVisibility();
   const reveal = vi.fn();
   const aside = render(<Studio />).getByLabelText("Studio feedback");
   aside.scrollIntoView = reveal;
@@ -1331,13 +1336,16 @@ it("counts a prompt only when visible and brings manual feedback into view", asy
   );
   expect(reveal).not.toHaveBeenCalled();
   click("Give feedback");
-  expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
-  visible([{ intersectionRatio: 0.1 }]);
+  expect(reveal).toHaveBeenCalledWith({
+    block: "nearest",
+    behavior: "instant",
+  });
+  visible(0.78);
   expect(capture).not.toHaveBeenCalledWith(
     "studio_feedback_shown",
     expect.anything(),
   );
-  visible([{ intersectionRatio: 1 }]);
+  visible(1);
   expect(capture).toHaveBeenCalledWith("studio_feedback_shown", {
     question: "useful",
     automatic: false,
@@ -1349,4 +1357,115 @@ it("counts a prompt only when visible and brings manual feedback into view", asy
     "studio_feedback_submitted",
     expect.objectContaining({ automatic: false }),
   );
+});
+
+const feedbackQuestion = "Was this useful for your practice?";
+const day = 86400000;
+
+async function playThenStop(ms = 30000, completeLoop = true) {
+  await act(async () => {
+    click("Play");
+  });
+  act(() => {
+    if (completeLoop) loop();
+    vi.advanceTimersByTime(ms);
+  });
+  click("Stop");
+}
+
+it("reveals automatic feedback after 30 visible seconds and a loop without counting engagement", async () => {
+  vi.useFakeTimers();
+  const visible = mockPromptVisibility();
+  const reveal = vi.fn();
+  const visibility = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("visible");
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "scrollIntoView",
+  );
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    value: reveal,
+    configurable: true,
+  });
+  try {
+    render(<Studio />);
+    await playThenStop(30000, false);
+    expect(screen.queryByText(feedbackQuestion)).toBeNull();
+    await act(async () => {
+      click("Play");
+    });
+    act(() => {
+      loop();
+      vi.advanceTimersByTime(29999);
+    });
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    act(() => {
+      vi.advanceTimersByTime(30000);
+    });
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    click("Stop");
+    expect(screen.queryByText(feedbackQuestion)).toBeNull();
+    await playThenStop();
+    expect(screen.getByText(feedbackQuestion)).toBeTruthy();
+    expect(screen.queryByText("Tap to send your rating.")).toBeNull();
+    expect(reveal).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "nearest" }),
+    );
+    expect(capture).not.toHaveBeenCalledWith(
+      "studio_practice_engaged",
+      expect.anything(),
+    );
+    visible(0.78);
+    expect(capture).not.toHaveBeenCalledWith(
+      "studio_feedback_shown",
+      expect.anything(),
+    );
+    await playThenStop();
+    expect(screen.getByText(feedbackQuestion)).toBeTruthy();
+    visible(1);
+    expect(capture).toHaveBeenCalledWith("studio_feedback_shown", {
+      question: "useful",
+      automatic: true,
+    });
+  } finally {
+    if (original)
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});
+
+it.each([
+  ["ignored", 7],
+  ["dismissed", 30],
+  ["answered", 90],
+] as const)("defers the next prompt when %s for %i days", async (action, days) => {
+  vi.useFakeTimers();
+  const visible = mockPromptVisibility();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ feedbackId: "id" }),
+    }),
+  );
+  render(<Studio />);
+  await playThenStop(60000);
+  visible(1);
+  if (action === "dismissed") click("Dismiss feedback");
+  if (action === "answered") {
+    await act(async () => {
+      click("Thumbs up");
+    });
+    click("Skip");
+  }
+  const now = Date.now();
+  vi.setSystemTime(now + days * day - 31000);
+  await playThenStop();
+  expect(screen.queryByText(feedbackQuestion)).toBeNull();
+  expect(button("Give feedback")).toBeTruthy();
+  await playThenStop();
+  expect(screen.getByText(feedbackQuestion)).toBeTruthy();
 });

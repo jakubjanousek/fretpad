@@ -67,11 +67,22 @@ function pause(run: Run) {
   );
 }
 
-const feedbackKey = "fretpad-studio-feedback";
+const feedbackUntilKey = "fretpad-studio-feedback-until";
+const day = 86400000;
+const delayDays = { seen: 7, dismissed: 30, answered: 90 };
 
-export function deferFeedback() {
+function feedbackUntil() {
+  // Earlier versions stored the date of the last prompt.
+  const legacy = Number(localStorage.getItem("fretpad-studio-feedback"));
+  const until = Number(localStorage.getItem(feedbackUntilKey));
+  return Math.max(legacy ? legacy + 30 * day : 0, until || 0);
+}
+
+export function deferFeedback(reason: keyof typeof delayDays) {
   try {
-    localStorage.setItem(feedbackKey, String(Date.now()));
+    const until = Date.now() + delayDays[reason] * day;
+    if (until > feedbackUntil())
+      localStorage.setItem(feedbackUntilKey, String(until));
   } catch {
     // Manual feedback still works without storage.
   }
@@ -134,12 +145,15 @@ export function usePracticeSession(active: boolean) {
       const run = current.current;
       if (run) pause(run);
       current.current = null;
-      if (!ask || !run?.engaged) return;
+      if (
+        !ask ||
+        !run?.loops ||
+        run.elapsed < 30000 ||
+        run.stats.playback === "listen"
+      )
+        return;
       try {
-        const last = Number(localStorage.getItem(feedbackKey));
-        if (Date.now() - last < 30 * 86400000) return;
-        deferFeedback();
-        setPrompt(true);
+        if (Date.now() >= feedbackUntil()) setPrompt(true);
       } catch {
         /* The manual form still works without browser storage. */
       }

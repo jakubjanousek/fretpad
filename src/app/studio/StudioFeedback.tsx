@@ -32,22 +32,44 @@ export function StudioFeedback({
   useEffect(() => {
     const element = panel.current;
     if (!source || sent || !element) return;
-    if (source === "manual" || vote)
-      element.scrollIntoView?.({ block: "nearest" });
+    const smooth =
+      source === "auto" &&
+      !vote &&
+      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    element.scrollIntoView?.({
+      block: "nearest",
+      behavior: smooth ? "smooth" : "instant",
+    });
     if (vote || typeof IntersectionObserver === "undefined") return;
+    // Allow a pixel of rounding, but never count a clipped row of buttons.
+    const threshold = 0.99;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.intersectionRatio >= 0.5)) return;
-        observer.disconnect();
+        if (
+          document.visibilityState !== "visible" ||
+          !entries.some((entry) => entry.intersectionRatio >= threshold)
+        )
+          return;
+        disconnect();
+        if (source === "auto") deferFeedback("seen");
         posthog.capture("studio_feedback_shown", {
           question: "useful",
           automatic: source === "auto",
         });
       },
-      { threshold: 0.5 },
+      { threshold },
     );
-    observer.observe(element);
-    return () => observer.disconnect();
+    const observe = () => {
+      observer.disconnect();
+      if (document.visibilityState === "visible") observer.observe(element);
+    };
+    function disconnect() {
+      document.removeEventListener("visibilitychange", observe);
+      observer.disconnect();
+    }
+    document.addEventListener("visibilitychange", observe);
+    observe();
+    return disconnect;
   }, [source, vote, sent]);
 
   async function submit(rating?: Rating) {
@@ -71,7 +93,7 @@ export function StudioFeedback({
       });
       if (!response.ok) throw new Error();
       if (rating) {
-        deferFeedback();
+        deferFeedback("answered");
         const { feedbackId } = await response.json();
         if (feedbackId) {
           setVote({ rating, id: feedbackId });
@@ -94,6 +116,7 @@ export function StudioFeedback({
       });
   }
   function dismiss() {
+    if (!vote) deferFeedback("dismissed");
     setComment("");
     setStatus(vote ? "sent" : "ready");
     setSource(null);
@@ -114,10 +137,7 @@ export function StudioFeedback({
         <div className={s.panel}>
           {!vote ? (
             <div className={s.row}>
-              <div>
-                <p className={s.title}>Was this useful for your practice?</p>
-                <p>Tap to send your rating.</p>
-              </div>
+              <p className={s.title}>Was this useful for your practice?</p>
               <div className={s.votes}>
                 <Button
                   type="button"
@@ -126,7 +146,7 @@ export function StudioFeedback({
                   disabled={busy}
                   onClick={() => submit("up")}
                 >
-                  <ThumbsUp size={18} />
+                  <ThumbsUp className="size-5" />
                   Yes
                 </Button>
                 <Button
@@ -136,7 +156,7 @@ export function StudioFeedback({
                   disabled={busy}
                   onClick={() => submit("down")}
                 >
-                  <ThumbsDown size={18} />
+                  <ThumbsDown className="size-5" />
                   No
                 </Button>
               </div>

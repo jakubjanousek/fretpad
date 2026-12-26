@@ -1,6 +1,7 @@
 .feedback {
   margin: 20px auto 0;
-  max-width: 610px;
+  max-width: 640px;
+  scroll-margin-block: 12px;
   color: var(--muted);
   font-size: 14px;
   text-align: center;
@@ -13,8 +14,8 @@
 .panel {
   position: relative;
   padding: 18px 20px;
-  border-block: 1px solid var(--line);
-  background: var(--wash);
+  border-block: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
   text-align: left;
 }
 .row,
@@ -40,10 +41,11 @@
 .actions .send {
   background: var(--paper);
   color: var(--accent);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--accent);
   border-radius: 24px;
   padding-inline: 16px;
-  height: 42px;
+  height: 46px;
+  font-size: 15px;
 }
 .votes button:hover,
 .actions .send {
@@ -71,7 +73,7 @@
   margin-top: 8px;
   font-weight: 600;
 }
-@media (max-width: 560px) {
+@media (max-width: 620px) {
   .panel {
     padding: 14px;
   }
@@ -79,8 +81,8 @@
     display: grid;
     padding-right: 0;
   }
-  .title {
-    padding-right: 28px;
+  .row .title {
+    padding-right: 32px;
   }
   .close {
     top: 5px;
