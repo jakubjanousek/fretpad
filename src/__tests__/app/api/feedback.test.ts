@@ -168,3 +168,45 @@ describe("POST /api/feedback", () => {
     });
   });
 });
+
+it("links a private optional comment to a usefulness vote without recording a second vote", async () => {
+  const vote = await POST(
+    makeRequest({
+      rating: "down",
+      question: "useful",
+      mode: "studio-fretboard",
+    }),
+  );
+  const { feedbackId } = await vote.json();
+  expect(feedbackId).toMatch(/^[a-f0-9-]{36}$/);
+  expect(put).toHaveBeenCalledWith(
+    `feedback/${feedbackId}.json`,
+    expect.stringContaining('"question":"useful"'),
+    expect.objectContaining({ access: "private" }),
+  );
+  const comment = await POST(
+    makeRequest({
+      feedbackId,
+      comment: "  More time to switch  ",
+      task: "Private",
+    }),
+  );
+  expect(comment.status).toBe(200);
+  expect(put).toHaveBeenCalledTimes(2);
+  const [path, body, options] = vi.mocked(put).mock.calls[1] ?? [];
+  expect(path).toBe(`feedback-comments/${feedbackId}.json`);
+  expect(options?.access).toBe("private");
+  expect(JSON.parse(String(body))).toEqual({
+    comment: "More time to switch",
+    timestamp: expect.any(String),
+  });
+  for (const invalid of [
+    { feedbackId: "../file", comment: "ok" },
+    { feedbackId, comment: " " },
+    { feedbackId, comment: "x".repeat(1001) },
+    { feedbackId, comment: "ok", rating: "up" },
+  ]) {
+    expect((await POST(makeRequest(invalid))).status).toBe(400);
+  }
+  expect(put).toHaveBeenCalledTimes(2);
+});

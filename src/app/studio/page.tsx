@@ -37,6 +37,7 @@ export default async function StudioPage({ searchParams }: Props) {
       <Studio
         key={JSON.stringify(query)}
         initialTheme={theme}
+        resumed={query.resume === "1"}
         initialEdit={query.edit === "1"}
         initialExercise={exercise}
       />

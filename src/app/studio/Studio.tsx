@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { type SoloPlayback, useAudioEngine } from "@/hooks/useAudioEngine";
 import { toFlatChordIndex, useVoicingData } from "@/hooks/useVoicingData";
 import { lateNightStyle } from "@/lib/audio/styles/lateNight";
+import { savePractice } from "@/lib/lastPractice";
 import {
   buildStudioUrl,
   parsePianoRhythm,
@@ -86,10 +87,12 @@ export function Studio({
   initialExercise: initial = { view: "guide-lines" },
   initialTheme,
   initialEdit = false,
+  resumed = false,
   initialChords = initial.chords,
 }: {
   initialExercise?: StudioExercise;
   initialEdit?: boolean;
+  resumed?: boolean;
   initialTheme?: "light" | "dark";
   initialChords?: string;
 }) {
@@ -200,6 +203,10 @@ export function Studio({
     document.title = studioTitle(progression, details.name, tempo);
   }, [editing, exercise, progression, details.name, tempo]);
 
+  useEffect(() => {
+    if (playing && run !== "Listen") savePractice(exercise);
+  }, [playing, run, exercise]);
+
   const { chords, path, voicingsPerChord } = useVoicingData(progression);
   const lines = useMemo(
     () => guideLines(chords, pair, high),
@@ -229,6 +236,7 @@ export function Studio({
   );
   const audition = useAudition();
   const stats = {
+    resumed,
     view,
     bars: barCount,
     tempo,
@@ -400,7 +408,18 @@ export function Studio({
     } finally {
       setStarting(false);
     }
-    session.begin(stats);
+    session.begin({
+      ...stats,
+      playback:
+        mode === "Practice"
+          ? "trade"
+          : mode === "Listen"
+            ? "listen"
+            : "backing",
+      ...(mode ? { approach } : {}),
+      comping,
+      melody: guide && hearLine,
+    });
   }
 
   function select(index: number) {
@@ -780,6 +799,7 @@ export function Studio({
                 disabled={editing || starting}
                 onClick={() => {
                   if (run) stopSession();
+                  if (!tips) posthog.capture("studio_solo_tips_opened", stats);
                   setTips(!tips);
                 }}
               >
@@ -799,6 +819,10 @@ export function Studio({
               onClick={() => {
                 if (view !== m) {
                   if (run) stopSession();
+                  posthog.capture("studio_view_selected", {
+                    ...stats,
+                    view: m,
+                  });
                   setView(m);
                   setSheet({ ...sheet, layout: undefined, columns: undefined });
                 }

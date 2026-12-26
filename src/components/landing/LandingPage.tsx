@@ -1,16 +1,24 @@
 "use client";
 
 import { track } from "@vercel/analytics";
-import { ArrowRight, ArrowUpRight, Pencil, Volume2 } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Pencil,
+  RotateCcw,
+  Volume2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import posthog from "posthog-js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SheetHeader, type Theme } from "@/app/studio/SheetHeader";
 import s from "@/app/studio/studio.module.css";
 import { makeStudy } from "@/app/studio/study";
 import { useAudition } from "@/app/studio/useAudition";
 import { GuideLines, Score, soundShape } from "@/app/studio/Views";
 import { useVoicingData } from "@/hooks/useVoicingData";
+import { forgetPractice, lastPractice } from "@/lib/lastPractice";
 import h from "./landing.module.css";
 
 const study = makeStudy("C");
@@ -40,6 +48,51 @@ const views = [
 function trackEntry(mode: string) {
   track("cta_click", { mode });
   posthog.capture("landing_cta_clicked", { mode });
+}
+
+function ContinuePractice() {
+  const [last, setLast] = useState<ReturnType<typeof lastPractice>>(null);
+  useEffect(() => {
+    function refresh() {
+      setLast(lastPractice());
+    }
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+  if (!last) return null;
+  return (
+    <div className={h.resume}>
+      <Link
+        href={last.href}
+        prefetch={false}
+        onClick={() => posthog.capture("studio_resume_clicked")}
+      >
+        <RotateCcw size={19} />
+        <span>
+          Continue practising
+          <small>
+            {last.view} · {last.tempo} BPM · Saved on this device
+          </small>
+        </span>
+      </Link>
+      <button
+        type="button"
+        aria-label="Forget last practice"
+        title="Forget last practice"
+        onClick={() => {
+          forgetPractice();
+          setLast(null);
+        }}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
 }
 
 function Example() {
@@ -121,6 +174,7 @@ export function LandingPage({ initialTheme }: { initialTheme?: Theme }) {
             >
               Start improvising <ArrowRight size={18} />
             </Link>
+            <ContinuePractice />
           </div>
           <Example />
         </div>

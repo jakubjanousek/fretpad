@@ -11,6 +11,7 @@ const MAX_LOOP_COUNT = 100_000;
 
 interface FeedbackEntry {
   rating: "up" | "down";
+  question?: "useful";
   comment?: string;
   mode?: string;
   tempo?: number;
@@ -55,6 +56,8 @@ function parseFeedback(body: unknown): FeedbackEntry | null {
 
   if (b.rating !== "up" && b.rating !== "down") return null;
   const entry: FeedbackEntry = { rating: b.rating };
+
+  if (b.question === "useful") entry.question = "useful";
 
   if (b.comment !== undefined) {
     if (
@@ -117,18 +120,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid feedback" }, { status: 400 });
   }
 
+  // A second, optional note must never count as a second vote.
+  if (body && typeof body === "object" && "feedbackId" in body) {
+    const { feedbackId, comment } = body as Record<string, unknown>;
+    if (
+      "rating" in body ||
+      typeof feedbackId !== "string" ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
+        feedbackId,
+      ) ||
+      typeof comment !== "string" ||
+      !comment.trim() ||
+      comment.length > MAX_COMMENT_LENGTH
+    ) {
+      return NextResponse.json({ error: "Invalid feedback" }, { status: 400 });
+    }
+    await put(
+      `feedback-comments/${feedbackId}.json`,
+      JSON.stringify({
+        comment: comment.trim(),
+        timestamp: new Date().toISOString(),
+      }),
+      {
+        access: "private",
+        contentType: "application/json",
+      },
+    );
+    return NextResponse.json({ ok: true });
+  }
   const entry = parseFeedback(body);
   if (!entry) {
     return NextResponse.json({ error: "Invalid feedback" }, { status: 400 });
   }
 
   const record = { ...entry, timestamp: new Date().toISOString() };
-  const filename = `feedback/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.json`;
+  const feedbackId = crypto.randomUUID();
+  const filename = `feedback/${feedbackId}.json`;
 
   await put(filename, JSON.stringify(record), {
     access: "private",
     contentType: "application/json",
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, feedbackId });
 }

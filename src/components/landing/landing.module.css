@@ -225,3 +225,35 @@
     width: 100%;
   }
 }
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--accent);
+}
+.resume a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+.resume small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.resume a:hover {
+  color: var(--ink);
+}
+.resume button {
+  padding: 12px;
+  color: var(--muted);
+  border-radius: 50%;
+}
+.resume button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}

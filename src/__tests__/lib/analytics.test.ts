@@ -71,3 +71,34 @@ it("strips query, title, personal properties, error details and unknown paths", 
   ).toBe("ii-v-i-in-c");
   expect(entrySource("https://fretpad.com/exercises/Private")).toBe("internal");
 });
+
+it("provides PostHog with the browser agent and safe practice measurements only", () => {
+  const agent = "Mozilla/5.0 (Macintosh) Chrome/141.0.0.0 Safari/537.36";
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+  const result = cleanEvent(
+    {
+      uuid: "id",
+      event: "studio_play_time",
+      properties: {
+        $raw_user_agent: "Private",
+        playback: "trade",
+        seconds: 23,
+        resumed: true,
+        question: "useful",
+        feedbackId: "Private",
+        comment: "Private",
+        task: "Private",
+      },
+    },
+    "/studio",
+    "direct",
+  );
+  expect(result?.properties).toMatchObject({
+    $raw_user_agent: agent,
+    playback: "trade",
+    seconds: 23,
+    resumed: true,
+    question: "useful",
+  });
+  expect(JSON.stringify(result)).not.toContain("Private");
+});

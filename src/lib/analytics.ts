@@ -116,6 +116,14 @@ const allowed = [
   "preset_type",
   "enabled",
   "loop_count",
+  "seconds",
+  "resumed",
+  "playback",
+  "approach",
+  "question",
+  "automatic",
+  "comping",
+  "melody",
 ];
 const errorTypes = [
   "RangeError",
@@ -143,6 +151,11 @@ export function cleanEvent(
     entry_source: source,
     studio_version: "v1",
   };
+  // Missing agents are classified as automation. Use the actual browser
+  // value only, never an event field or the page URL.
+  const agent = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  if (agent && agent.length <= 1024 && !/https?:\/\/|[?#@]|[\r\n]/i.test(agent))
+    properties.$raw_user_agent = agent;
   for (const key of allowed) {
     const value = raw[key];
     if (["number", "string", "boolean"].includes(typeof value))

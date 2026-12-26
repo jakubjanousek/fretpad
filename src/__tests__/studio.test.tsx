@@ -997,19 +997,19 @@ it("requires both a loop and 60 visible seconds per play and prompts only after 
   tick(1);
   act(() => loop());
   expect(engaged()).toBe(1);
-  expect(screen.queryByText("Did you play along?")).toBeNull();
+  expect(screen.queryByText("Was this useful for your practice?")).toBeNull();
   click("Stop");
-  expect(screen.getByText("Did you play along?")).toBeTruthy();
+  expect(screen.getByText("Was this useful for your practice?")).toBeTruthy();
   click("Dismiss feedback");
   click("Edit progression");
   click("Edit progression");
-  expect(screen.queryByText("Did you play along?")).toBeNull();
+  expect(screen.queryByText("Was this useful for your practice?")).toBeNull();
   await play();
   tick(60000);
   act(() => loop());
   click("Stop");
   expect(engaged()).toBe(2);
-  expect(screen.queryByText("Did you play along?")).toBeNull();
+  expect(screen.queryByText("Was this useful for your practice?")).toBeNull();
   await play();
   act(() => loop());
   click("Edit progression");
@@ -1017,34 +1017,54 @@ it("requires both a loop and 60 visible seconds per play and prompts only after 
   expect(engaged()).toBe(2);
 });
 
-it("keeps feedback private and counts accepted submissions only", async () => {
+it.each([
+  ["Thumbs up", "up", "What worked well?"],
+  ["Thumbs down", "down", "What could we improve or add?"],
+])("saves %s with one tap and offers a private follow-up", async (label, rating, question) => {
   const send = vi
     .fn()
+    .mockResolvedValueOnce({ ok: false })
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ feedbackId: "private-id" }),
+    })
     .mockResolvedValueOnce({ ok: false })
     .mockResolvedValueOnce({ ok: true });
   vi.stubGlobal("fetch", send);
   render(<Studio />);
   click("Give feedback");
-  click("Yes");
-  fireEvent.change(screen.getByLabelText("What helped or got in the way?"), {
-    target: { value: "Private feedback" },
-  });
-  click("Send feedback");
+  click(label);
   await screen.findByText("Couldn’t send. Try again.");
-  expect(capture).not.toHaveBeenCalled();
-  click("Send feedback");
-  await screen.findByText("Thanks for the feedback.");
-  expect(send).toHaveBeenCalledWith(
-    "/api/feedback",
-    expect.objectContaining({
-      body: expect.stringContaining("Private feedback"),
-    }),
+  expect(capture).not.toHaveBeenCalledWith(
+    "studio_feedback_submitted",
+    expect.anything(),
   );
+  click(label);
+  const field = await screen.findByLabelText(question);
+  expect(JSON.parse(send.mock.calls[1]?.[1].body)).toMatchObject({
+    rating,
+    question: "useful",
+  });
   expect(capture).toHaveBeenCalledWith(
     "studio_feedback_submitted",
-    expect.objectContaining({ rating: "up" }),
+    expect.objectContaining({ rating, question: "useful" }),
   );
-  expect(JSON.stringify(capture.mock.calls)).not.toContain("Private feedback");
+  expect(button("Send comment").hasAttribute("disabled")).toBe(true);
+  fireEvent.change(field, { target: { value: "Private feedback" } });
+  click("Send comment");
+  await screen.findByText("Couldn’t send. Try again.");
+  click("Send comment");
+  await screen.findByText("Thanks for the feedback.");
+  expect(JSON.parse(send.mock.calls[3]?.[1].body)).toEqual({
+    feedbackId: "private-id",
+    comment: "Private feedback",
+  });
+  expect(
+    capture.mock.calls.filter(([name]) => name === "studio_feedback_submitted"),
+  ).toHaveLength(1);
+  expect(JSON.stringify(capture.mock.calls)).not.toMatch(
+    /Private feedback|private-id/,
+  );
 });
 
 it("keeps the selected piano rhythm in the Studio link independently of mute", async () => {
@@ -1116,6 +1136,10 @@ it("listens to a whole chart with piano and follows the highlighted frets", asyn
   await screen.findByRole("button", { name: "Stop" });
   const run = start.mock.lastCall?.[0];
   expect(run.once).toBe(true);
+  expect(capture).toHaveBeenCalledWith(
+    "studio_play_started",
+    expect.objectContaining({ playback: "listen" }),
+  );
   expect(run.events).toHaveLength(34);
   act(() => {
     run.events[0].audio(2);
@@ -1141,6 +1165,10 @@ it("cycles ideas and alternates the piano and response until tips close", async 
   await screen.findByRole("button", { name: "Stop" });
   const run = start.mock.lastCall?.[0];
   expect(run.once).toBe(false);
+  expect(capture).toHaveBeenCalledWith(
+    "studio_play_started",
+    expect.objectContaining({ playback: "trade", approach: "Groovy" }),
+  );
   act(() => loop());
   expect(screen.getByText("Your turn")).toBeTruthy();
   act(() => loop());
@@ -1149,4 +1177,176 @@ it("cycles ideas and alternates the piano and response until tips close", async 
   expect(stop).toHaveBeenCalledOnce();
   act(() => run.events[0].draw());
   expect(screen.queryByRole("button", { name: /, sounding$/ })).toBeNull();
+});
+
+it("offers the last played settings at home, omitting private fields and keeping fresh starts", async () => {
+  await openStudio(
+    "?name=Private&task=Private&view=fretboard&chords=Am7,D7&shift=2&tempo=86",
+  );
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  click("Increase tempo");
+  click("Chords");
+  click("Stop");
+  cleanup();
+  await openStudio("?view=guide-lines");
+  cleanup();
+  render(<LandingPage />);
+  const resume = screen.getByRole("link", { name: /Continue practising/ });
+  const href = resume.getAttribute("href") ?? "";
+  expect(href).toMatch(/^\/studio\?/);
+  expect(href).not.toContain("Private");
+  expect(
+    screen
+      .getByRole("link", { name: "Start improvising" })
+      .getAttribute("href"),
+  ).toBe("/studio?view=fretboard");
+  cleanup();
+  await openStudio(new URL(href, location.origin).search);
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(button("Chords").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("87")).toBeTruthy();
+  expect(backing.bars[0]?.chords[0]?.chord).toBe("Bm7");
+  click("Play");
+  await screen.findByRole("button", { name: "Stop" });
+  expect(capture).toHaveBeenCalledWith(
+    "studio_play_started",
+    expect.objectContaining({ resumed: true }),
+  );
+  expect(JSON.stringify(capture.mock.calls)).not.toMatch(/Private|Am7/);
+  cleanup();
+  render(<LandingPage />);
+  click("Forget last practice");
+  cleanup();
+  render(<LandingPage />);
+  expect(
+    screen.queryByRole("link", { name: /Continue practising/ }),
+  ).toBeNull();
+});
+it("never restores unsafe links or saves failed starts", async () => {
+  localStorage.setItem(
+    "fretpad-last-practice",
+    "https://evil.example/?task=Private",
+  );
+  render(<LandingPage />);
+  expect(
+    screen.queryByRole("link", { name: /Continue practising/ }),
+  ).toBeNull();
+  cleanup();
+  render(<Studio />);
+  start.mockRejectedValueOnce(new Error("failed"));
+  click("Play");
+  await screen.findByRole("alert");
+  cleanup();
+  render(<LandingPage />);
+  expect(
+    screen.queryByRole("link", { name: /Continue practising/ }),
+  ).toBeNull();
+});
+it("counts only visible playback seconds, including exit, without counting time twice", async () => {
+  vi.useFakeTimers();
+  const visibility = vi
+    .spyOn(document, "visibilityState", "get")
+    .mockReturnValue("visible");
+  render(<Studio />);
+  await act(async () => {
+    click("Play");
+  });
+  const tick = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  tick(12300);
+  visibility.mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  tick(22000);
+  visibility.mockReturnValue("visible");
+  fireEvent(document, new Event("visibilitychange"));
+  tick(9800);
+  click("Stop");
+  await act(async () => {
+    click("Play");
+  });
+  tick(7100);
+  fireEvent(window, new Event("pagehide"));
+  cleanup();
+  expect(
+    capture.mock.calls
+      .filter(([event]) => event === "studio_play_time")
+      .map(([, props]) => props.seconds),
+  ).toEqual([12, 10, 7]);
+});
+
+it("does not ask again after a manual vote, even when the comment is skipped", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ feedbackId: "private-id" }),
+    }),
+  );
+  render(<Studio />);
+  click("Give feedback");
+  click("Thumbs up");
+  await screen.findByText("Skip");
+  click("Skip");
+  vi.useFakeTimers();
+  await act(async () => {
+    click("Play");
+  });
+  act(() => {
+    loop();
+    vi.advanceTimersByTime(60001);
+  });
+  click("Stop");
+  expect(capture).toHaveBeenCalledWith(
+    "studio_practice_engaged",
+    expect.anything(),
+  );
+  expect(screen.queryByText("Was this useful for your practice?")).toBeNull();
+  expect(button("Give feedback")).toBeTruthy();
+});
+
+it("counts a prompt only when visible and brings manual feedback into view", async () => {
+  let visible = (_entries: { intersectionRatio: number }[]) => {};
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: typeof visible) {
+        visible = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const reveal = vi.fn();
+  const aside = render(<Studio />).getByLabelText("Studio feedback");
+  aside.scrollIntoView = reveal;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ feedbackId: "private-id" }),
+    }),
+  );
+  expect(reveal).not.toHaveBeenCalled();
+  click("Give feedback");
+  expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+  visible([{ intersectionRatio: 0.1 }]);
+  expect(capture).not.toHaveBeenCalledWith(
+    "studio_feedback_shown",
+    expect.anything(),
+  );
+  visible([{ intersectionRatio: 1 }]);
+  expect(capture).toHaveBeenCalledWith("studio_feedback_shown", {
+    question: "useful",
+    automatic: false,
+  });
+  click("Thumbs down");
+  await screen.findByText("Skip");
+  expect(reveal).toHaveBeenCalledTimes(2);
+  expect(capture).toHaveBeenCalledWith(
+    "studio_feedback_submitted",
+    expect.objectContaining({ automatic: false }),
+  );
 });
